@@ -25,13 +25,13 @@ One variable got a better name, and one field was added. Which view shows you th
 ## Try it
 
 ```sh
-git diff | npx github:Th3Mouk/LiteDiff
+git diff | npx --allow-git=all github:Th3Mouk/LiteDiff
 ```
 
 Make it your git pager:
 
 ```sh
-npm install --global github:Th3Mouk/LiteDiff
+npm install --global --allow-git=all github:Th3Mouk/LiteDiff
 git config --global pager.diff "litediff --color | less -R"
 ```
 
