@@ -1,0 +1,48 @@
+# Publishes the version written in package.json. Started by release.yml; safe to run again after a failure.
+# npm trusts this file by name (trusted publishing): there is no token to keep, and npm signs where the package comes from.
+name: Publish
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: publish
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/litediff
+    permissions:
+      contents: write   # the tag and the GitHub release
+      id-token: write   # the proof of identity npm asks for
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm test
+      - name: Pack
+        id: pack
+        run: |
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          echo "file=$(npm pack --silent)" >> "$GITHUB_OUTPUT"
+      - name: Publish on npm
+        env:
+          VERSION: ${{ steps.pack.outputs.version }}
+          FILE: ${{ steps.pack.outputs.file }}
+        run: |
+          if npm view "litediff@$VERSION" version 2>/dev/null | grep -q .; then echo "litediff@$VERSION is already on npm"
+          else npm publish "./$FILE" --access public; fi
+      - name: Release on GitHub
+        env:
+          VERSION: ${{ steps.pack.outputs.version }}
+          FILE: ${{ steps.pack.outputs.file }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "v$VERSION is already released"
+          else gh release create "v$VERSION" "$FILE" --target "$GITHUB_SHA" --title "LiteDiff $VERSION" --generate-notes; fi

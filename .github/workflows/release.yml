@@ -1,0 +1,38 @@
+# The release button: Actions → Release → Run workflow.
+# Writes the new version on main (a commit signed by GitHub), then starts publish.yml on it.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which version to release
+        type: choice
+        options: [patch, minor, major, current]
+        default: patch
+permissions: {}
+concurrency: release
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the version commit
+      actions: write    # starting publish.yml
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUMP: ${{ inputs.bump }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm test
+      - name: Write the version
+        if: inputs.bump != 'current'
+        run: |
+          npm version "$BUMP" --no-git-tag-version
+          node scripts/version-commit.js | gh api graphql --input - --jq .data.createCommitOnBranch.commit.url
+      - run: gh workflow run publish.yml --ref main

@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/Th3Mouk/LiteDiff/actions/workflows/ci.yml"><img src="https://github.com/Th3Mouk/LiteDiff/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://www.npmjs.com/package/litediff"><img src="https://img.shields.io/npm/v/litediff" alt="npm version"></a>
   <img src="https://img.shields.io/badge/dependencies-0-2ea44f" alt="No dependency">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
 </p>
@@ -25,13 +26,13 @@ One variable got a better name, and one field was added. Which view shows you th
 ## Try it
 
 ```sh
-git diff | npx --allow-git=all github:Th3Mouk/LiteDiff
+git diff | npx litediff
 ```
 
 Make it your git pager:
 
 ```sh
-npm install --global --allow-git=all github:Th3Mouk/LiteDiff
+npm install --global litediff
 git config --global pager.diff "litediff --color | less -R"
 ```
 
@@ -152,6 +153,10 @@ npm install && npm run screenshots
 This repository uses SHA-256 object names: clone it with git 2.29 or later.
 
 A diff that still tires your eyes? [Open an issue](https://github.com/Th3Mouk/LiteDiff/issues/new) with the lines before and after. That is the best contribution there is.
+
+## Release
+
+*Actions → Release → Run workflow*, then choose `patch`, `minor` or `major`. The version, the tests, npm, the tag and the GitHub release follow on their own. No token is stored: npm trusts the workflow itself, and signs where each version comes from. Check it with `npm audit signatures`.
 
 ## Licence
 
