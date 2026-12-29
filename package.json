@@ -1,0 +1,32 @@
+{
+  "name": "litediff",
+  "version": "0.1.0",
+  "description": "The best possible diff for a human brain: renames, imports and one-word changes read in one glance. Zero dependency, JavaScript, TypeScript, PHP, Python, Go.",
+  "keywords": ["diff", "git-diff", "code-review", "diff-viewer", "semantic-diff", "pull-requests", "rename", "imports", "cli", "git-pager"],
+  "homepage": "https://github.com/Th3Mouk/LiteDiff#readme",
+  "bugs": "https://github.com/Th3Mouk/LiteDiff/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/Th3Mouk/LiteDiff.git" },
+  "license": "MIT",
+  "author": "Jérémy Marodon",
+  "type": "module",
+  "sideEffects": ["*.css"],
+  "exports": {
+    ".": { "types": "./src/litediff.d.ts", "default": "./src/litediff.js" },
+    "./render": { "types": "./src/render.d.ts", "default": "./src/render.js" },
+    "./litediff.css": "./src/litediff.css"
+  },
+  "types": "./src/litediff.d.ts",
+  "bin": { "litediff": "bin/litediff.js" },
+  "files": ["src", "bin"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "examples": "node scripts/examples.js",
+    "screenshots": "node scripts/screenshots.js",
+    "prepublishOnly": "node --test"
+  },
+  "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.2.8",
+    "playwright-core": "1.57.0"
+  }
+}

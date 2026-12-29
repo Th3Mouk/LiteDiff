@@ -1,0 +1,16 @@
+          → Replaced  [~Card~] → {~ProductTile~} × 2
+@@ -1,12 +1,12 @@
+          › Imports  {+ProductTile+} [-Card-]
+   1    1   import { Stack } from "@teashop/ui";
+   2      − import { Card } from "@teashop/ui/Card";
+        2 + import { ProductTile } from "@teashop/ui/ProductTile";
+   3    3
+   4    4   export const Shelf = ({ teas }: ShelfProps) => (
+   5    5       <Stack gap={2}>
+   6    6           {teas.map((tea) => (
+   7    7 →             <[~Card~]{~ProductTile~} key={tea.id} title={tea.name}>
+   8    8                   <Price amount={tea.price} />
+   9    9 →             </[~Card~]{~ProductTile~}>
+  10   10           ))}
+  11   11       </Stack>
+  12   12   );

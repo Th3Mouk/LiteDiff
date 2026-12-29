@@ -1,0 +1,37 @@
+.ld {
+  --ld-bg: #fff; --ld-ink: #1f2328; --ld-sub: #636c76; --ld-line: #d5dae0; --ld-soft: #f4f6f8;
+  --ld-add: #e6f7ea; --ld-add-mark: #a9e5b8; --ld-del: #feecec; --ld-del-mark: #fbc4c2; --ld-name: #d9e8ff; --ld-name-ink: #0b4fae; --ld-other: #ffe9bd; --ld-other-ink: #7a4b00;
+  border: 1px solid var(--ld-line); border-radius: 8px; overflow-x: auto; background: var(--ld-bg); color: var(--ld-ink);
+  font: 13px/22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ld {
+  --ld-bg: #0f1116; --ld-ink: #dce0e7; --ld-sub: #8c94a1; --ld-line: #2a2e38; --ld-soft: #171a21;
+  --ld-add: #14251a; --ld-add-mark: #24583a; --ld-del: #2b191c; --ld-del-mark: #6a2c33; --ld-name: #1e3358; --ld-name-ink: #b5d1ff; --ld-other: #493512; --ld-other-ink: #ffd98a;
+} }
+:root[data-theme="dark"] .ld {
+  --ld-bg: #0f1116; --ld-ink: #dce0e7; --ld-sub: #8c94a1; --ld-line: #2a2e38; --ld-soft: #171a21;
+  --ld-add: #14251a; --ld-add-mark: #24583a; --ld-del: #2b191c; --ld-del-mark: #6a2c33; --ld-name: #1e3358; --ld-name-ink: #b5d1ff; --ld-other: #493512; --ld-other-ink: #ffd98a;
+}
+.ld-in { min-width: max-content; }
+.ld-row { display: grid; grid-template-columns: 5ch 5ch 4ch 1fr; }
+.ld-row > span { text-align: right; padding-right: 1ch; color: var(--ld-sub); user-select: none; }
+.ld-row > b { text-align: center; font-weight: 400; color: var(--ld-sub); user-select: none; }
+.ld code { font: inherit; white-space: pre; padding: 0 2ch 0 1ch; tab-size: 4; background: none; color: inherit; }
+.ld-row[data-kind="hunk"] { display: block; background: var(--ld-soft); color: var(--ld-sub); }
+.ld-row[data-kind="add"] { background: var(--ld-add); }
+.ld-row[data-kind="del"] { background: var(--ld-del); }
+.ld-row[data-kind="add"] > b { background: var(--ld-add-mark); color: inherit; }
+.ld-row[data-kind="del"] > b { background: var(--ld-del-mark); color: inherit; }
+.ld-row:is([data-kind="merged"], [data-kind="moved"], [data-kind="renamed"], [data-kind="replaced"]) > b { background: var(--ld-soft); color: var(--ld-ink); }
+.ld-row[data-kind="moved"] code { opacity: .6; }
+.ld :is(ins, del, mark) { border-radius: 4px; padding: 1px 3px; color: inherit; text-decoration: none; }
+.ld ins { background: var(--ld-add-mark); }
+.ld del { background: var(--ld-del-mark); text-decoration: line-through; }
+.ld ins[data-t="renamed"] { background: var(--ld-name); color: var(--ld-name-ink); }
+.ld mark, .ld ins[data-t="replaced"] { background: var(--ld-other); color: var(--ld-other-ink); }
+.ld del:is([data-t="renamed"], [data-t="replaced"]) { background: none; color: var(--ld-sub); }
+.ld-names, .ld-fold > summary { padding: 3px 1.5ch; background: var(--ld-soft); }
+.ld-names b, .ld-fold > summary b { font-weight: 600; margin-right: 1ch; }
+.ld-names span { margin-right: 2ch; }
+.ld-fold > summary { cursor: pointer; }
+.ld-fold > summary:focus-visible { outline: 2px solid var(--ld-name-ink); outline-offset: -2px; }

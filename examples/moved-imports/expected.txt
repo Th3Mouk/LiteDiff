@@ -1,0 +1,9 @@
+@@ -1,7 +1,7 @@
+          › Imports  reordered, nothing else changed
+   5    1 ↕ import { useMemo } from "react";
+   1    2   import { useTranslation } from "react-i18next";
+   4    3   import { z } from "zod";
+   3    4 ↕ import { useBasket } from "src/basket/useBasket";
+   2    5 ↕ import { formatPrice } from "src/format/price";
+   6    6
+   7    7   export const total = (lines: Line[]) => lines.reduce(addLine, 0);

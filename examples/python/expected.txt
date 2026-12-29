@@ -1,0 +1,12 @@
+          ≈ Renamed  [~res~] → {~low_boxes~} × 3
+@@ -1,9 +1,9 @@
+          › Imports  {+datetime+} [-count_boxes-]
+   1    1 ± from datetime import date, {+datetime,+} timedelta
+   2    2 ± from teashop.stock import Shelf, [-count_boxes-]
+   3    3   import json
+   4    4
+   5    5   def restock(shelf: Shelf, today: date) -> list[Order]:
+   6    6 ≈     [~res~]{~low_boxes~} = [box for box in shelf.boxes if box.is_low()]
+   7    7 ≈     if not {~low_boxes~}:
+   8    8           return []
+   9    9 ≈     return [Order(box.tea, today + timedelta(days=2)) for box in {~low_boxes~}]

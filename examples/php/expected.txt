@@ -1,0 +1,22 @@
+          ≈ Renamed  [~$list~] → {~$completeRows~} × 3
+@@ -4,18 +4,18 @@ namespace TeaShop\Catalog;
+   4    4
+          › Imports  {+TeasImported+} {+Warehouse+} [-Origin-]
+   5    5   use Psr\Log\LoggerInterface;
+   6    6   use TeaShop\Catalog\Entity\Tea;
+   7      − use TeaShop\Catalog\Entity\Origin;
+        7 + use TeaShop\Catalog\Event\TeasImported;
+   8    8 ± use TeaShop\Stock\{Shelf, Supplier, {+Warehouse+}};
+   9    9
+  10   10   final class TeaImporter
+  11   11   {
+  12   12       public function import(array $rows): int
+  13   13       {
+  14   14 ≈         [~$list~]{~$completeRows~} = array_filter($rows, $this->isComplete(...));
+  15   15 ≈         foreach ({~$completeRows~} as $row) {
+  16   16               $this->teas->add(Tea::fromRow($row));
+  17   17           }
+  18   18
+  19   19 ≈         return count({~$completeRows~});
+  20   20       }
+  21   21   }

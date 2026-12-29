@@ -1,0 +1,17 @@
+          ≈ Renamed  [~data~] → {~profile~} × 6
+@@ -1,15 +1,15 @@
+   1    1   export function steepingGuide(tea: Tea, cups: number): Guide {
+   2    2 ≈     const [~data~]{~profile~} = brewingProfile(tea);
+   3    3 ≈     if ({~profile~} === null) {
+   4    4           return { title: tea.name, steps: [] };
+   5    5       }
+   6    6
+   7    7 ≈     const water = cups * {~profile~}.millilitresPerCup;
+   8    8       const steps = [
+   9    9 ≈         `Heat ${water} ml of water to ${{~profile~}.temperature} °C`,
+  10   10 ≈         `Add ${cups * {~profile~}.gramsPerCup} g of leaves`,
+  11   11 ≈         `Steep for ${{~profile~}.minutes} minutes`,
+  12   12       ];
+  13   13
+  14   14 ±     return { title: tea.name, steps{+, caffeine: profile.caffeine+} };
+  15   15   }

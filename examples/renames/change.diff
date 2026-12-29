@@ -1,0 +1,26 @@
+diff --git a/renames.ts b/renames.ts
+--- a/renames.ts
++++ b/renames.ts
+@@ -1,15 +1,15 @@
+ export function steepingGuide(tea: Tea, cups: number): Guide {
+-    const data = brewingProfile(tea);
+-    if (data === null) {
++    const profile = brewingProfile(tea);
++    if (profile === null) {
+         return { title: tea.name, steps: [] };
+     }
+ 
+-    const water = cups * data.millilitresPerCup;
++    const water = cups * profile.millilitresPerCup;
+     const steps = [
+-        `Heat ${water} ml of water to ${data.temperature} °C`,
+-        `Add ${cups * data.gramsPerCup} g of leaves`,
+-        `Steep for ${data.minutes} minutes`,
++        `Heat ${water} ml of water to ${profile.temperature} °C`,
++        `Add ${cups * profile.gramsPerCup} g of leaves`,
++        `Steep for ${profile.minutes} minutes`,
+     ];
+ 
+-    return { title: tea.name, steps };
++    return { title: tea.name, steps, caffeine: profile.caffeine };
+ }

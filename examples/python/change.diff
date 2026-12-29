@@ -1,0 +1,18 @@
+diff --git a/python.py b/python.py
+--- a/python.py
++++ b/python.py
+@@ -1,9 +1,9 @@
+-from datetime import date, timedelta
+-from teashop.stock import Shelf, count_boxes
++from datetime import date, datetime, timedelta
++from teashop.stock import Shelf
+ import json
+ 
+ def restock(shelf: Shelf, today: date) -> list[Order]:
+-    res = [box for box in shelf.boxes if box.is_low()]
+-    if not res:
++    low_boxes = [box for box in shelf.boxes if box.is_low()]
++    if not low_boxes:
+         return []
+-    return [Order(box.tea, today + timedelta(days=2)) for box in res]
++    return [Order(box.tea, today + timedelta(days=2)) for box in low_boxes]

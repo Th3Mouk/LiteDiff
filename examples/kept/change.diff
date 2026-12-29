@@ -1,0 +1,13 @@
+diff --git a/kept.ts b/kept.ts
+--- a/kept.ts
++++ b/kept.ts
+@@ -1,6 +1,6 @@
+-import "./reset.css";
+ import "./theme.css";
++import "./reset.css";
+ import { z } from "zod";
+ 
+-const retries = 3;
+-export const price = (tea: Tea) => round(tea.price * 1.2);
++const retries = 5;
++export const price = (tea: Tea) => round(tea.price * 1.055);

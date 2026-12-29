@@ -1,0 +1,23 @@
+diff --git a/go.go b/go.go
+--- a/go.go
++++ b/go.go
+@@ -3,15 +3,15 @@ package tea
+ import (
+ 	"context"
+ 	"fmt"
+-	"io/ioutil"
++	"os"
+ 
+ 	"example.com/teashop/stock"
+ )
+ 
+ func Brew(ctx context.Context, s *stock.Shelf) error {
+-	b := s.NextBox()
+-	if b == nil {
++	box := s.NextBox()
++	if box == nil {
+ 		return fmt.Errorf("the shelf is empty")
+ 	}
+-	return b.Open(ctx)
++	return box.Open(ctx)
+ }

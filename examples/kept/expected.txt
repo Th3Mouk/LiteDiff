@@ -1,0 +1,10 @@
+@@ -1,6 +1,6 @@
+   1      − import "./reset.css";
+   2    1   import "./theme.css";
+        2 + import "./reset.css";
+   3    3   import { z } from "zod";
+   4    4
+   5      − const retries = 3;
+   6      − export const price = (tea: Tea) => round(tea.price * 1.2);
+        5 + const retries = 5;
+        6 + export const price = (tea: Tea) => round(tea.price * 1.055);

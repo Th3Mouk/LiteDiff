@@ -1,0 +1,19 @@
+diff --git a/replaced.tsx b/replaced.tsx
+--- a/replaced.tsx
++++ b/replaced.tsx
+@@ -1,12 +1,12 @@
+ import { Stack } from "@teashop/ui";
+-import { Card } from "@teashop/ui/Card";
++import { ProductTile } from "@teashop/ui/ProductTile";
+ 
+ export const Shelf = ({ teas }: ShelfProps) => (
+     <Stack gap={2}>
+         {teas.map((tea) => (
+-            <Card key={tea.id} title={tea.name}>
++            <ProductTile key={tea.id} title={tea.name}>
+                 <Price amount={tea.price} />
+-            </Card>
++            </ProductTile>
+         ))}
+     </Stack>
+ );

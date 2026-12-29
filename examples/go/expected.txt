@@ -1,0 +1,19 @@
+          ≈ Renamed  [~b~] → {~box~} × 3
+@@ -3,15 +3,15 @@ package tea
+   3    3   import (
+          › Imports  {+os+} [-io/ioutil-]
+   4    4   	"context"
+   5    5   	"fmt"
+   6      − 	"io/ioutil"
+        6 + 	"os"
+   7    7
+   8    8   	"example.com/teashop/stock"
+   9    9   )
+  10   10
+  11   11   func Brew(ctx context.Context, s *stock.Shelf) error {
+  12   12 ≈ 	[~b~]{~box~} := s.NextBox()
+  13   13 ≈ 	if {~box~} == nil {
+  14   14   		return fmt.Errorf("the shelf is empty")
+  15   15   	}
+  16   16 ≈ 	return {~box~}.Open(ctx)
+  17   17   }

@@ -1,0 +1,21 @@
+{
+  "banner-light.png": "8431c15ac6072ff7",
+  "renames-light.png": "f5152f9e889c4955",
+  "replaced-light.png": "1666c93da1fa0f20",
+  "imports-light.png": "90102d647957de5b",
+  "moved-imports-light.png": "b00d8ecef2d8963c",
+  "php-light.png": "ddc936a08588cd08",
+  "python-light.png": "745b2429a7fc66ef",
+  "go-light.png": "c7fcce2859e4c391",
+  "kept-light.png": "eb11cd25f9813f15",
+  "banner-dark.png": "4fbc6bab99c32685",
+  "renames-dark.png": "16e7d4055aaaccc8",
+  "replaced-dark.png": "0e1ec39dedadc73d",
+  "imports-dark.png": "c950c664e59424b0",
+  "moved-imports-dark.png": "c70839078b118506",
+  "php-dark.png": "9b461892c0bbfb55",
+  "python-dark.png": "1524bf3294d7afb2",
+  "go-dark.png": "64ac66220f4e2509",
+  "kept-dark.png": "dbe18cdd883c0aa4",
+  "social.png": "a8b30358a35792b8"
+}

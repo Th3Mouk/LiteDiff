@@ -1,0 +1,119 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { condense, parseDiff, parsePatch, renamesIn } from '../src/litediff.js'
+import { renderHtml, renderText } from '../src/render.js'
+import { code, inside, kinds, patch, run, sourceRows } from './helpers.js'
+
+test('a removed line that starts with "-- " is not taken for a file header', () => {
+  const [file, ...rest] = parseDiff('diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1,2 @@\n--- old\n+++ new\n select 1\n')
+  assert.equal(rest.length, 0)
+  assert.deepEqual(file.rows.map(r => r.t + ' ' + r.text), ['hunk @@ -1,2 +1,2 @@', 'del -- old', 'add ++ new', 'ctx select 1'])
+})
+
+test('new, deleted, renamed and binary files keep their name', () => {
+  const files = parseDiff('diff --git a/a.js b/a.js\nnew file mode 100644\n--- /dev/null\n+++ b/a.js\n@@ -0,0 +1 @@\n+x\n\\ No newline at end of file\ndiff --git a/b.js b/b.js\ndeleted file mode 100644\n--- a/b.js\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\ndiff --git a/c.js b/d.js\nsimilarity index 100%\nrename from c.js\nrename to d.js\ndiff --git a/i.png b/i.png\nBinary files a/i.png and b/i.png differ\n')
+  assert.deepEqual(files.map(f => [f.oldPath, f.path, f.rows.length]), [['a.js', 'a.js', 2], ['b.js', 'b.js', 2], ['c.js', 'd.js', 0], ['i.png', 'i.png', 0]])
+})
+
+test('an import that runs code is never folded, dimmed nor merged', () => {
+  assert.deepEqual(kinds(run('a.ts', ['-import "./a.css";', ' import "./b.css";', '+import "./a.css";'])), ['del', 'ctx', 'add'])
+  const rows = run('a.go', [' import (', '-\t_ "example.com/driver"', '+\t_ "example.com/other"', ' )'])
+  assert.ok(!rows.some(r => r.t === 'fold'))
+})
+
+test('a commented import is left alone', () => {
+  assert.deepEqual(kinds(run('a.ts', ['-import { a, b } from "m"; // keep b', '+import { b, a } from "m"; // keep b'])), ['del', 'add'])
+})
+
+test('the same name from another module is told', () => {
+  const fold = run('a.ts', ['-import { price } from "old/price";', '+import { price } from "new/price";']).find(r => r.t === 'fold')
+  assert.deepEqual([fold.added, fold.removed], [[], []])
+  assert.deepEqual(fold.changed, [{ name: 'price', module: 'new/price', was: { name: 'price', module: 'old/price' } }])
+  assert.match(renderText([fold]), /old\/price → new\/price/)
+})
+
+test('a value import that becomes a type import is a change', () => {
+  const fold = run('a.ts', ['-import { Tea } from "tea";', '+import { type Tea } from "tea";', ' import { z } from "zod";']).find(r => r.t === 'fold')
+  assert.deepEqual(fold.changed.map(n => n.name), ['type Tea'])
+})
+
+test('default, namespace and several-line imports', () => {
+  const [, fold] = run('a.tsx', ['-import React, { useState, useMemo } from "react";', '-import * as z from "zod";', '+import React, { useMemo } from "react";', '+import * as z from "zod/mini";'])
+  assert.equal(code(fold.rows.find(r => r.kind === 'merged')), 'import React, { <del:useState,> useMemo } from "react";')
+  const long = run('a.ts', ['-import { a, b } from "m";', '+import {', '+    a,', '+    b,', '+    c,', '+} from "m";'])
+  assert.equal(code(inside(long).find(r => r.kind === 'merged')), 'import { a, b, <add:c> } from "m";')
+})
+
+test('code next to the imports is never hidden in the fold', () => {
+  const rows = run('a.ts', ['-import { a } from "m";', '+import { b } from "m";', ' import { z } from "zod";', ' ', '-start(1);', '+start(2);'])
+  assert.deepEqual(rows.map(r => r.t), ['hunk', 'fold', 'ctx', 'del', 'add'])
+})
+
+test('a trait used in a PHP class is not an import', () => {
+  assert.ok(!run('a.php', [' class A {', '-    use OldTrait;', '+    use NewTrait;', ' }']).some(r => r.t === 'fold'))
+})
+
+test('a rename needs two places, and both declarations in sight', () => {
+  assert.deepEqual(kinds(run('a.ts', ['-const a1 = load();', '+const tea = load();'])), ['del', 'add'])
+  assert.deepEqual(renamesIn(run('a.ts', ['-const a1 = load();', '-pour(a1);', '+const tea = load();', '+pour(tea);'])), [{ was: 'a1', now: 'tea', as: 'renamed', count: 2 }])
+  assert.equal(renamesIn(run('a.php', ['-$n = strlen($a);', '-$m = strlen($b);', '+$n = mb_strlen($a);', '+$m = mb_strlen($b);']))[0].as, 'replaced')
+})
+
+test('an imported name is replaced, not renamed', () => {
+  const rows = run('a.tsx', ['-import { Card } from "ui";', '+import { Tile } from "ui";', ' ', '-<Card>', '+<Tile>', ' x', '-</Card>', '+</Tile>'])
+  assert.deepEqual(renamesIn(rows).map(n => n.as), ['replaced'])
+})
+
+test('no rename when the old name is still there, or the new one already was', () => {
+  const lines = ['-const a1 = load();', '-pour(a1);', '+const tea = load();', '+pour(tea);']
+  assert.deepEqual(renamesIn(run('a.ts', [...lines, ' log(a1);'])), [])
+  assert.deepEqual(renamesIn(run('a.ts', [' log(tea);', ...lines])), [])
+  assert.deepEqual(renamesIn(run('a.ts', lines, { newText: 'const tea = load();\npour(tea);\n// far below\nlog(a1);' })), [], 'the whole file knows better than the patch')
+})
+
+test('two names that become one are not a rename', () => {
+  assert.deepEqual(renamesIn(run('a.ts', ['-f(a1);', '-g(a1);', '-f(b1);', '-g(b1);', '+f(tea);', '+g(tea);', '+f(tea);', '+g(tea);'])), [])
+})
+
+test('a changed value, a changed operator, an indentation stay two lines', () => {
+  for (const [a, b] of [['wait(1000);', 'wait(5000);'], ['if (cups > max) stop();', 'if (cups >= max) stop();'], ['if (ready(tea)) pour();', 'if (!ready(tea)) pour();'], ['  pour(tea, cup);', '      pour(tea, cup);'], ['});', '}, []);']]) {
+    assert.deepEqual(kinds(run('a.ts', [`-${a}`, `+${b}`])), ['del', 'add'], a)
+  }
+})
+
+test('a merged line reads as the old one without what was added, as the new one without what was removed', () => {
+  const words = ['tea', 'cup', '(', ')', ', ', ' ', '"x"', '{', '}', '=', 'pot', '.']
+  let seed = 7
+  const pick = n => (seed = (seed * 48271) % 2147483647) % n
+  const line = () => Array.from({ length: 3 + pick(9) }, () => words[pick(words.length)]).join('')
+  let merged = 0
+  for (let i = 0; i < 3000; i++) {
+    const before = line(), cut = pick(before.length), after = pick(2) ? before.slice(0, cut) + line() + before.slice(cut) : before.replaceAll('tea', 'leaf')
+    const twice = [before, `use(${before})`], next = [after, `use(${after})`]
+    const source = parsePatch(patch(...twice.map(l => `-${l}`), ...next.map(l => `+${l}`))), rows = condense(source, { path: 'a.ts' })
+    assert.deepEqual(new Set(sourceRows(rows)), new Set(source))
+    for (const r of rows.filter(r => r.parts)) {
+      merged++
+      const side = drop => r.parts.filter(p => !drop.includes(p.t)).map(p => p.text).join('')
+      assert.equal(side(['add', 'now']), r.from.find(x => x.t === 'del').text)
+      assert.equal(side(['del', 'was']), r.from.find(x => x.t === 'add').text)
+    }
+  }
+  assert.ok(merged > 500)
+})
+
+test('every rule can be turned off', () => {
+  const lines = ['-import { a } from "m";', '-const b = 1;', '+import { a, c } from "m";', '+const b = 1, d = 2;']
+  assert.deepEqual(run('a.ts', lines, { foldImports: false, mergeImports: false, mergeLines: false, renames: false }), parsePatch(patch(...lines)))
+})
+
+test('an unknown language still gets its lines merged, an empty patch gives nothing', () => {
+  assert.deepEqual(kinds(run('notes.txt', ['-green tea', '+green tea and honey'])), ['merged'])
+  assert.deepEqual(condense(parsePatch('')), [])
+})
+
+test('the code of a diff never becomes markup nor terminal commands', () => {
+  const rows = run('a.ts', ['-import { a } from "<img src=x onerror=1>";', '+import { a, b } from "<img src=x onerror=1>";', '+\x1b]0;title\x07<script>'])
+  assert.doesNotMatch(renderHtml(rows), /<img|<script/)
+  assert.doesNotMatch(renderText(rows, { open: true }), /[\x07\x1b]/)
+})
