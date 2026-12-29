@@ -10,8 +10,9 @@ const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt
 /** A rename is told once: its old name shows on the first line, then the new one is enough. A replacement always shows both. */
 const drawn = parts => parts.filter(p => p.t !== 'was' || p.first || p.as === 'replaced')
 /** `»` or `«` where the spaces of an indented line came or went. */
-const chevrons = parts => parts.map((p, i) => p.as !== 'indent' ? (parts[i + 1]?.as === 'indent' && parts[i + 1].t === 'del' ? { ...p, text: p.text.slice(0, -2), after: p.text.length > 1 ? '« ' : '' } : p)
-  : { t: 'same', text: '', after: p.t === 'add' ? '»' + p.text.slice(1) : '' })
+const chevrons = parts => parts.map((p, i) => p.as !== 'indent' ? (parts[i + 1]?.as === 'indent' && parts[i + 1].t === 'del' ? outdented(p) : p)
+  : { t: 'same', text: '', after: p.t === 'add' ? '»' + p.text.replace(/^ /, '') : '' })
+const outdented = p => p.text.endsWith('\t') ? { ...p, text: p.text.slice(0, -1), after: '«\t' } : p.text.endsWith('  ') ? { ...p, text: p.text.slice(0, -2), after: '« ' } : p
 const kindOf = r => r.t === 'mix' ? r.kind : r.t
 
 /**

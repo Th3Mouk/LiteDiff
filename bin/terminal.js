@@ -8,9 +8,11 @@ const NOTHING = 'reordered, nothing else changed'
 const drawn = parts => parts.filter(p => p.t !== 'was' || p.first || p.as === 'replaced')
 /** Where the spaces of an indented line came or went: `»` or `«`, in their place. Nothing to show for a line that has no room. */
 const shown = parts => parts.flatMap((p, i) => {
-  if (p.as === 'indent') return p.t === 'add' ? [{ t: 'chevron', text: '»' }, { t: 'same', text: p.text.slice(1) }] : []
-  const next = parts[i + 1]
-  return next?.as === 'indent' && next.t === 'del' && /\s\s$/.test(p.text) ? [{ t: 'same', text: p.text.slice(0, -2) }, { t: 'chevron', text: '«' }, { t: 'same', text: p.text.slice(-1) }] : [p]
+  // a chevron takes the place of a space; before a tab it takes none, the tab still ends at the same column
+  if (p.as === 'indent') return p.t === 'add' ? [{ t: 'chevron', text: '»' }, { t: 'same', text: p.text.replace(/^ /, '') }] : []
+  if (parts[i + 1]?.as !== 'indent' || parts[i + 1].t !== 'del') return [p]
+  const [cut, rest] = p.text.endsWith('\t') ? [-1, '\t'] : p.text.endsWith('  ') ? [-2, ' '] : []
+  return cut ? [{ t: 'same', text: p.text.slice(0, cut) }, { t: 'chevron', text: '«' }, { t: 'same', text: rest }] : [p]
 })
 /** The rows to draw for a shifted block: `folded` one line, `edges` its first and last lines around it, `lines` all of them. */
 const block = (r, indent) => indent === 'lines' || (indent === 'edges' && r.rows.length < 5) ? r.rows

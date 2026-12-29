@@ -227,3 +227,18 @@ test('any shift gives back every line, whatever is around it', () => {
   }
   assert.ok(folds > 500, String(folds))
 })
+
+test('a chevron never moves the code, with spaces nor with tabs', () => {
+  // the column where the code starts, tabs every 8
+  const column = line => [...line.slice(0, line.search(/one|two|three/))].reduce((at, c) => c === '\t' ? at + 8 - at % 8 : at + 1, 0)
+  for (const [path, pad] of [['a.ts', '    '], ['a.ts', '  '], ['a.go', '\t']]) for (const back of [false, true]) {
+    const near = ['one()', 'two()', 'three()'].map(l => pad + l), far = near.map(l => pad + l), [from, to] = back ? [far, near] : [near, far]
+    const rows = run(path, [...from.map(l => `-${l}`), ...to.map(l => `+${l}`)]), lines = renderText(rows, { indent: 'lines' }).split('\n').slice(1)
+    assert.equal(lines.length, 3)
+    for (const [i, line] of lines.entries()) {
+      const code = line.slice(12)
+      assert.equal(column(code), column(to[i]), JSON.stringify(line))
+      assert.match(code, back ? /«/ : /»/)
+    }
+  }
+})
