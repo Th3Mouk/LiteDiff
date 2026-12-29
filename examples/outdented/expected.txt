@@ -1,0 +1,17 @@
+@@ -1,13 +1,15 @@
+   1    1   public function restock(?Tea $tea, int $boxes): void
+   2    2   {
+   3      −     if ($tea !== null) {
+        3 +     if ($tea === null) {
+        4 +         return;
+  12    5       }
+        6 +
+   4    7     « $supplier = $this->suppliers->of($tea);
+   5    8     « $order = new Order($supplier, $boxes);
+   6    9     « foreach ($order->lines() as $line) {
+   7   10     «     $line->reserve();
+   8   11     «     $this->stock->expect($line);
+   9   12     « }
+  10   13     « $this->orders->save($order);
+  11   14     « $this->mailer->confirm($order);
+  13   15   }

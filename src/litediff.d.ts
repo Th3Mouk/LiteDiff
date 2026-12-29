@@ -8,8 +8,11 @@ export interface Part {
   /** `was` is always followed by `now`: the two names of a rename. */
   t: 'same' | 'add' | 'del' | 'was' | 'now'
   text: string
-  /** On `was` and `now`. `replaced`: the declaration was not seen changing its name, it may be another thing. */
-  as?: 'renamed' | 'replaced'
+  /**
+   * On `was` and `now`. `replaced`: the declaration was not seen changing its name, it may be another thing.
+   * On `add` and `del`, `indent`: the spaces that an indented line gained or lost.
+   */
+  as?: 'renamed' | 'replaced' | 'indent'
   /** On `was`: the first line of the file that has this name. Drawing the old name of a rename only there is enough. */
   first?: true
 }
@@ -17,7 +20,7 @@ export interface Part {
 /** Several source rows shown as one line. `from` holds them all. */
 export interface MixRow {
   t: 'mix'
-  kind: 'merged' | 'moved' | 'renamed' | 'replaced'
+  kind: 'merged' | 'moved' | 'renamed' | 'replaced' | 'indented'
   old: number
   new: number
   parts: Part[]
@@ -27,7 +30,7 @@ export interface MixRow {
 export interface ImportedName { name: string; module: string }
 
 /** A run of imports shown as one line. `rows` is what opening it shows. */
-export interface FoldRow {
+export interface ImportsRow {
   t: 'fold'
   kind: 'imports'
   added: ImportedName[]
@@ -36,6 +39,16 @@ export interface FoldRow {
   rows: (SourceRow | MixRow)[]
 }
 
+/** A block that only moved sideways, shown as one line. `rows` holds each of its lines, once. */
+export interface IndentRow {
+  t: 'fold'
+  kind: 'indent'
+  /** How many characters each line gained in front; negative when it lost them. */
+  by: number
+  rows: (SourceRow | MixRow)[]
+}
+
+export type FoldRow = ImportsRow | IndentRow
 export type Row = SourceRow | MixRow | FoldRow
 
 export interface Options {
@@ -45,6 +58,7 @@ export interface Options {
   mergeImports?: boolean
   mergeLines?: boolean
   renames?: boolean
+  foldIndents?: boolean
   /** No merged line gets longer than this. Default: 160. */
   maxWidth?: number
   /** The whole file before the change, to check a rename beyond the lines of the patch. */

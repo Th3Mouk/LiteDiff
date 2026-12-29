@@ -44,3 +44,7 @@ npm install && npm run screenshots
 ```
 
 This repository uses SHA-256 object names: clone it with git 2.29 or later.
+
+## Release
+
+*Actions → Release → Run workflow*, then choose `patch`, `minor` or `major`. The version, the tests, npm, the tag and the GitHub release follow on their own. No token is stored: npm trusts the workflow itself, and signs where each version comes from. Check it with `npm audit signatures`.

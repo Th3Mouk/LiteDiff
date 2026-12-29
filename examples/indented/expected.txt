@@ -1,0 +1,20 @@
+@@ -2,16 +2,18 @@ export function checkout(basket: Basket, customer: Customer): Receipt {
+   2    2       const lines = basket.teas.map(toLine);
+   3    3       const total = sum(lines);
+   4    4
+   5      −     const points = Math.floor(total / 10);
+        5 +     if (customer.isMember) {
+        6 +         const points = Math.floor(total / 5);
+   6    7       »   const level = levelFor(customer.points + points);
+   7    8       »   customer.points += points;
+   8    9       »   customer.level = level;
+   9   10       »   history.add({
+  10   11       »       customer: customer.id,
+  11   12       »       points,
+  12   13       »       level,
+  13   14       »   });
+  14   15       »   notify(customer, "You earned some leaves");
+       16 +     }
+  15   17
+  16   18       return { lines, total };
+  17   19   }

@@ -23,6 +23,12 @@ test('--color, --raw, --json', () => {
   assert.equal(file.rows.filter(r => r.kind === 'renamed').length, 6)
 })
 
+test('--indent chooses how a shifted block shows', () => {
+  const lines = option => cli([option, path('../examples/indented/change.diff')]).stdout.split('\n').length
+  assert.deepEqual(['--indent=folded', '--indent=edges', '--indent=lines'].map(lines), [14, 16, 22])
+  assert.equal(cli(['--indent=none'], diff).status, 2)
+})
+
 test('says what is wrong', () => {
   assert.equal(cli(['--colour'], diff).status, 2)
   assert.match(cli(['nowhere.diff']).stderr, /cannot read nowhere\.diff/)

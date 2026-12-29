@@ -24,6 +24,8 @@
 .ld-row[data-kind="del"] > b { background: var(--ld-del-mark); color: inherit; }
 .ld-row:is([data-kind="merged"], [data-kind="moved"], [data-kind="renamed"], [data-kind="replaced"]) > b { background: var(--ld-soft); color: var(--ld-ink); }
 .ld-row[data-kind="moved"] code { opacity: .6; }
+.ld-row u { color: var(--ld-sub); text-decoration: none; user-select: none; }
+.ld-shift > summary { color: var(--ld-sub); }
 .ld :is(ins, del, mark) { border-radius: 4px; padding: 1px 3px; color: inherit; text-decoration: none; }
 .ld ins { background: var(--ld-add-mark); }
 .ld del { background: var(--ld-del-mark); text-decoration: line-through; }

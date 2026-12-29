@@ -268,6 +268,101 @@ function blocks(rows, used) {
   return out
 }
 
+// ── lines that only moved sideways ──────────────────────────────────────────────────────────────
+
+/** Languages where the indentation says nothing to the computer. Python, YAML and everything not named here keep their lines. */
+const FREE_INDENT = /\.([cm]?[jt]sx?|vue|svelte|astro|php|phtml|go|rs|java|kts?|cs|c|h|cc|cpp|hpp|swift|dart|rb|lua|css|scss|less|jsonc?|html?|xml|twig|sql|tf|graphql|gql)$/i
+/** One end of a text over several lines: what is inside it may count its spaces. */
+const opensText = s => /<<[<~-]?["']?\w|"""|'''/.test(s) || (s.replace(/\\./g, '').match(/`/g) || []).length % 2 > 0 || (s.replace(/\\./g, '').match(/"/g) || []).length % 2 > 0
+const leadOf = s => /^\s*/.exec(s)[0]
+/** What the second line has more in front (`+    `), or less (`-    `), when nothing else differs; else null. */
+function stepOf(before, after) {
+  const a = leadOf(before), b = leadOf(after)
+  if (a === b || before.slice(a.length) !== after.slice(b.length)) return null
+  return b.startsWith(a) ? `+${b.slice(a.length)}` : a.startsWith(b) ? `-${a.slice(b.length)}` : null
+}
+
+/** The removed and added lines of a hunk that are the same ones a step aside: [[removed, added]…], in order. */
+function shiftedPairs(rows, lo, hi, skip) {
+  const ids = range(lo, hi), del = ids.filter(i => rows[i].t === 'del'), add = ids.filter(i => rows[i].t === 'add')
+  if (del.length < MIN_SHIFTED || add.length < MIN_SHIFTED || del.length * add.length > 4e6) return []
+  const known = new Map(), steps = new Map(), blank = i => !rows[i].text.trim()
+  for (const d of del) if (!blank(d)) known.set(rows[d].text.trimStart(), [...(known.get(rows[d].text.trimStart()) || []), d])
+  for (const a of add) for (const d of known.get(rows[a].text.trimStart()) || []) {
+    const step = stepOf(rows[d].text, rows[a].text)
+    if (step) steps.set(step, (steps.get(step) || 0) + 1)
+  }
+  const [step, n] = [...steps].sort((a, b) => b[1] - a[1])[0] || []
+  if (!(n >= MIN_SHIFTED) || ids.some(i => opensText(rows[i].text))) return []
+  // a line that went past a statement that stayed did not only move sideways; past a bracket, it did
+  const words = [0]
+  for (let i = lo; i < hi; i++) words.push(words.at(-1) + (rows[i].t === 'ctx' && /[\p{L}\p{N}]/u.test(rows[i].text) ? 1 : 0))
+  const worth = (d, a) => words[Math.max(d, a) - lo] !== words[Math.min(d, a) - lo] || skip(rows[d].text) ? 0
+    : blank(d) ? +(rows[d].text === rows[a].text) : 2 * (stepOf(rows[d].text, rows[a].text) === step)
+  const best = Array.from({ length: del.length + 1 }, () => new Uint32Array(add.length + 1))
+  for (let x = del.length - 1; x >= 0; x--) for (let y = add.length - 1; y >= 0; y--) {
+    const w = worth(del[x], add[y])
+    best[x][y] = Math.max(w && best[x + 1][y + 1] + w, best[x + 1][y], best[x][y + 1])
+  }
+  const pairs = []
+  for (let x = 0, y = 0; x < del.length && y < add.length;) {
+    const w = worth(del[x], add[y])
+    if (w && best[x][y] === best[x + 1][y + 1] + w) pairs.push([del[x++], add[y++]])
+    else if (best[x + 1][y] >= best[x][y + 1]) x++
+    else y++
+  }
+  return pairs
+}
+const MIN_SHIFTED = 3
+
+/** Both lines of each pair side by side, the others around them in the order of their own side. */
+function sideBySide(rows, lo, hi, pairs) {
+  const place = new Map(pairs.flatMap(([d, a], k) => [[d, k + .5], [a, k + .5]]))
+  for (const side of [0, 1]) {
+    let k = 0
+    for (let i = lo; i < hi; i++) {
+      if (k < pairs.length && pairs[k][side] === i) k++
+      else if (side ? rows[i].t !== 'del' : rows[i].t === 'del') place.set(i, k)
+    }
+  }
+  return range(lo, hi).sort((a, b) => place.get(a) - place.get(b) || a - b)
+}
+
+/** The rows with every shifted block gathered, and where these blocks are: { rows, runs: [[from, to, step]…] }. */
+function gatherShifted(rows, skip) {
+  const out = [], runs = []
+  for (let lo = 0; lo < rows.length;) {
+    let hi = lo + 1
+    while (hi < rows.length && rows[hi].t !== 'hunk') hi++
+    const start = rows[lo].t === 'hunk' ? lo + 1 : lo
+    let pairs = shiftedPairs(rows, start, hi, skip), order, found
+    for (let known = -1; pairs.length && known !== pairs.length;) {   // a run too short to be worth it goes back to two lines each
+      known = pairs.length
+      order = sideBySide(rows, start, hi, pairs)
+      found = []
+      const partner = new Map(pairs), blank = i => !rows[i].text.trim()
+      for (let k = 0; k < order.length;) {
+        if (!partner.has(order[k]) || blank(order[k])) { k++; continue }
+        let end = k, last = k, lines = 0
+        while (end < order.length && (partner.has(order[end]) || (rows[order[end]].t === 'ctx' && blank(order[end])))) {
+          const two = partner.has(order[end]) ? 2 : 1
+          if (!blank(order[end])) { lines++; last = end + two }
+          end += two
+        }
+        if (lines >= MIN_SHIFTED) found.push([k, last])
+        k = end
+      }
+      const inside = new Set(found.flatMap(([a, b]) => order.slice(a, b)))
+      pairs = pairs.filter(([d]) => inside.has(d))
+    }
+    if (start > lo) out.push(rows[lo])
+    for (const [a, b] of pairs.length ? found : []) runs.push([out.length + a, out.length + b])
+    out.push(...(pairs.length ? order : range(start, hi)).map(i => rows[i]))
+    lo = hi
+  }
+  return { rows: out, runs }
+}
+
 /** Does this text give `name` its meaning: a declaration, an assignment, a parameter? */
 function declares(text, name) {
   const n = name.replace(/\$/g, '\\$'), word = `(?<![\\w$])${n}(?![\\w$])`
@@ -429,17 +524,35 @@ const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, k) => a +
  * The same rows, fewer of them. Rows it is not sure about come back untouched.
  *
  * @param {Row[]} rows     what `parsePatch` returns
- * @param {object} options path: chooses the language · foldImports, mergeImports, mergeLines, renames: the four rules, all
- *                         on · maxWidth: no merged line longer than this · oldText, newText: the whole file before and
+ * @param {object} options path: chooses the language · foldImports, mergeImports, mergeLines, renames, foldIndents: the five
+ *                         rules, all on · maxWidth: no merged line longer than this · oldText, newText: the whole file before and
  *                         after, to check a rename beyond the lines the patch shows
  */
 export function condense(rows, options = {}) {
-  const on = { foldImports: true, mergeImports: true, mergeLines: true, renames: true, maxWidth: 160, ...options }
+  const on = { foldImports: true, foldIndents: true, mergeImports: true, mergeLines: true, renames: true, maxWidth: 160, ...options }
   const lang = languageOf(on.path), used = new Set(), merged = new Map(), folds = [], imported = new Set()
+  const shifted = on.foldIndents && FREE_INDENT.test(on.path || '') ? gatherShifted(rows, text => !!lang?.start.test(text)) : { rows, runs: [] }
+  rows = shifted.rows
   const put = (at, ids, row) => {
     if (ids.some(i => used.has(i))) return
     ids.forEach(i => used.add(i))
     merged.set(at, { t: 'mix', ...row, from: [...ids].sort((a, b) => a - b).map(i => rows[i]) })
+  }
+  for (const [a, b] of shifted.runs) {
+    const lines = range(a, b).filter(i => rows[i].t === 'add' && rows[i].text.trim()), base = Math.min(...lines.map(i => leadOf(rows[i].text).length))
+    const [sign, ...step] = stepOf(rows[lines[0] - 1].text, rows[lines[0]].text), gained = sign === '+', by = step.length
+    // the piece stands at the same place on every line of the block, so that it draws one straight edge
+    const edge = gained ? base - by : base, piece = step.join('')
+    for (let i = a; i < b; i++) {
+      if (rows[i].t !== 'del') continue
+      const { text } = rows[i + 1], split = at => [text.slice(0, at), text.slice(at + (gained ? by : 0))]
+      const old = ([head, tail]) => gained ? head + tail : head + piece + tail
+      // tabs and spaces mixed: the piece may only fit right before the code
+      const fits = split(edge), [head, tail] = old(fits) === rows[i].text && (!gained || text.startsWith(piece, edge)) ? fits : split(leadOf(text).length - (gained ? by : 0))
+      const parts = text.trim() ? [{ t: 'same', text: head }, { t: gained ? 'add' : 'del', text: piece, as: 'indent' }, { t: 'same', text: tail }].filter(p => p.text) : [{ t: 'same', text }]
+      put(i, [i, i + 1], { kind: 'indented', parts, old: rows[i].old, new: rows[i + 1].new })
+    }
+    folds.push({ a, b, kind: 'indent', by: gained ? by : -by })
   }
   if (lang) {
     for (let lo = 0; lo < rows.length; lo++) {
@@ -453,7 +566,7 @@ export function condense(rows, options = {}) {
       if (on.foldImports) {
         for (const [a, b] of importRuns(lang, rows, lo + 1, hi, before, after)) {
           const inside = all => all.filter(s => s.ids[0] >= a && s.ids.at(-1) < b)
-          folds.push({ a, b, ...summary(inside(before), inside(after)) })
+          folds.push({ a, b, kind: 'imports', ...summary(inside(before), inside(after)) })
         }
       }
       if (on.mergeImports) mergeImports(rows, before, after, on.maxWidth, put)
@@ -465,10 +578,10 @@ export function condense(rows, options = {}) {
   const shown = (a, b) => range(a, b).flatMap(i => merged.has(i) ? [merged.get(i)] : used.has(i) ? [] : [rows[i]])
   const out = []
   let at = 0
-  for (const { a, b, ...names } of folds) {
+  for (const { a, b, ...names } of folds.sort((x, y) => x.a - y.a)) {
     out.push(...shown(at, a))
     const inside = shown(a, b)
-    out.push(...(inside.length > 1 ? [{ t: 'fold', kind: 'imports', ...names, rows: inside }] : inside))
+    out.push(...(inside.length > 1 ? [{ t: 'fold', ...names, rows: inside }] : inside))
     at = b
   }
   out.push(...shown(at, rows.length))

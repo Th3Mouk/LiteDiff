@@ -106,7 +106,7 @@ test('a merged line reads as the old one without what was added, as the new one 
 
 test('every rule can be turned off', () => {
   const lines = ['-import { a } from "m";', '-const b = 1;', '+import { a, c } from "m";', '+const b = 1, d = 2;']
-  assert.deepEqual(run('a.ts', lines, { foldImports: false, mergeImports: false, mergeLines: false, renames: false }), parsePatch(patch(...lines)))
+  assert.deepEqual(run('a.ts', lines, { foldImports: false, mergeImports: false, mergeLines: false, renames: false, foldIndents: false }), parsePatch(patch(...lines)))
 })
 
 test('an unknown language still gets its lines merged, an empty patch gives nothing', () => {
@@ -174,4 +174,56 @@ test('the script for a page without modules gives the same functions', async () 
   const LiteDiff = new Function(`${page()}; return LiteDiff`)()
   assert.deepEqual(Object.keys(LiteDiff).sort(), Object.keys(all).sort())
   assert.equal(LiteDiff.condense(parsePatch(patch('-green tea', '+green tea and honey')))[1].kind, 'merged')
+})
+
+const wrapped = ['-one(1);', '-two(2);', '-three(3);', '+if (ready) {', '+    one(1);', '+    two(2);', '+    three(3);', '+}']
+
+test('a block that only moved sideways is one line, each side still exact', () => {
+  const [, open, fold, close] = run('a.ts', wrapped)
+  assert.deepEqual([open.text, fold.kind, fold.by, fold.rows.length, close.text], ['if (ready) {', 'indent', 4, 3, '}'])
+  assert.deepEqual(fold.rows.map(r => [textOf(r, 'old'), textOf(r)]), [['one(1);', '    one(1);'], ['two(2);', '    two(2);'], ['three(3);', '    three(3);']])
+  const back = run('a.ts', ['-if (ready) {', '-\tone(1);', '-\t\ttwo(2);', '-\tthree(3);', '-}', '+one(1);', '+\ttwo(2);', '+three(3);']).find(r => r.t === 'fold')
+  assert.deepEqual([back.by, ...back.rows.map(r => textOf(r, 'old'))], [-1, '\tone(1);', '\t\ttwo(2);', '\tthree(3);'])
+})
+
+test('an indentation keeps its lines where it means something', () => {
+  const plain = ['del', 'del', 'del', 'add', 'add', 'add', 'add', 'add']
+  for (const path of ['a.py', 'a.yaml', 'Makefile', 'notes.md', '']) assert.deepEqual(kinds(run(path, wrapped)), plain, path)
+  const text = l => l.replace('two(2);', 'const s = `two')
+  assert.deepEqual(kinds(run('a.ts', wrapped.map(text))), plain, 'a text over several lines counts its spaces')
+})
+
+test('what changed inside a shifted block stays in sight, in its place', () => {
+  const lines = ['a();', 'b();', 'c();', 'wait(1);', 'd();', 'e();', 'f();']
+  const rows = run('a.ts', [...lines.map(l => `-${l}`), '+if (ready) {', ...lines.map(l => `+    ${l.replace('1', '5')}`), '+}'])
+  assert.deepEqual(rows.slice(1).map(r => r.kind || r.text), ['if (ready) {', 'indent', 'wait(1);', '    wait(5);', 'indent', '}'])
+})
+
+test('a block that also went past a statement did not only move sideways', () => {
+  assert.ok(!run('a.ts', ['-one(1);', '-two(2);', '-three(3);', ' save();', '+    one(1);', '+    two(2);', '+    three(3);']).some(r => r.t === 'fold'))
+  assert.ok(run('a.ts', ['-    one(1);', '-    two(2);', '-    three(3);', ' }', '+one(1);', '+two(2);', '+three(3);']).some(r => r.t === 'fold'))
+})
+
+test('any shift gives back every line, whatever is around it', () => {
+  let seed = 11
+  const pick = n => (seed = (seed * 48271) % 2147483647) % n
+  const words = ['a();', 'b();', '}', '{', '', 'c(1);', '    d();', '\te();', '  }']
+  let folds = 0
+  for (let i = 0; i < 4000; i++) {
+    const lines = Array.from({ length: 4 + pick(8) }, () => words[pick(words.length)]), pad = ['    ', '\t', '  '][pick(3)]
+    const moved = lines.flatMap(l => pick(8) ? [l && pad + l] : pick(2) ? [] : [l, 'new();'])
+    const [from, to] = pick(2) ? [lines, moved] : [moved, lines], keep = pick(from.length + 1)
+    const source = parsePatch(patch(...from.slice(0, keep).map(l => `-${l}`), pick(2) ? ' }' : ' stay();', ...from.slice(keep).map(l => `-${l}`), ...to.map(l => `+${l}`)))
+    const rows = condense(source, { path: 'a.ts' }), back = sourceRows(rows)
+    assert.equal(back.length, source.length)
+    assert.deepEqual(new Set(back), new Set(source))
+    for (const side of ['old', 'new']) {
+      const read = all => all.filter(r => r.t !== (side === 'old' ? 'add' : 'del') && r.t !== 'hunk' && r[side]).map(r => [r[side], textOf(r, side)])
+      const got = read(inside(rows)), want = new Map(read(source))
+      assert.equal(got.length, want.size)
+      for (const [n, text] of got) assert.equal(text, want.get(n))
+    }
+    folds += rows.filter(r => r.kind === 'indent').length
+  }
+  assert.ok(folds > 500, String(folds))
 })

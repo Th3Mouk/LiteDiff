@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { examples } from '../examples/index.js'
 import { pages, fingerprint } from '../scripts/pages.js'
 import { sourceRows } from './helpers.js'
@@ -31,8 +31,10 @@ test('the pictures show what LiteDiff does today', () => {
   assert.deepEqual(made, Object.fromEntries(pages.map(p => [p.file, fingerprint(p.html)])), 'run `npm run screenshots`')
 })
 
-test('the README shows pictures that exist', () => {
-  const shown = [...read('../README.md').matchAll(/assets\/([\w-]+\.png)/g)].map(m => m[1])
+test('the README and the documentation show pictures and pages that exist', () => {
+  const texts = ['../README.md', ...readdirSync(new URL('../docs/', import.meta.url)).map(f => `../docs/${f}`)].map(read).join('\n')
+  for (const [, page] of texts.matchAll(/\((?:docs\/)?([\w-]+\.md)(?:#[\w-]+)?\)/g)) assert.ok(existsSync(new URL(page === 'CONTRIBUTING.md' ? `../${page}` : `../docs/${page}`, import.meta.url)), page)
+  const shown = [...texts.matchAll(/assets\/([\w-]+\.png)/g)].map(m => m[1])
   assert.ok(shown.length)
   for (const file of shown) assert.ok(existsSync(new URL(`../assets/${file}`, import.meta.url)), file)
 })
