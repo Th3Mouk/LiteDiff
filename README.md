@@ -149,6 +149,8 @@ npm run examples         # after a change in examples/ or in the rules: read wha
 npm install && npm run screenshots
 ```
 
+This repository uses SHA-256 object names: clone it with git 2.29 or later.
+
 A diff that still tires your eyes? [Open an issue](https://github.com/Th3Mouk/LiteDiff/issues/new) with the lines before and after. That is the best contribution there is.
 
 ## Licence
