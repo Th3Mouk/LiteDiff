@@ -1,6 +1,6 @@
 {
   "name": "litediff",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "The best possible diff for a human brain: renames, imports, indented blocks and one-word changes read in one glance. Zero dependency, any UI. JavaScript, TypeScript, PHP, Python, Go, Rust.",
   "keywords": [
     "diff",
