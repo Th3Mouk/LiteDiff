@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs'
 import { parseDiff, condense } from '../src/litediff.js'
-import { renderText, renderHtml } from '../src/render.js'
+import { renderText } from './terminal.js'
 
 const HELP = `The best possible diff for a human brain.
 
   git diff | litediff            read a diff in the terminal
   litediff change.diff           read a file
-  git diff | litediff --html     write a page
+  git diff | litediff --json     the rows of every file, for your own interface
 
   --open       show what is inside folded imports
   --raw        change nothing, to compare
   --color      keep the colours when the output is not a terminal (a pager)
   --no-color   no colours: {+added+} [-removed-] [~old name~]{~new name~}
 `
-const args = process.argv.slice(2), known = ['--html', '--open', '--raw', '--color', '--no-color', '--help', '-h', '--version']
+const args = process.argv.slice(2), known = ['--json', '--open', '--raw', '--color', '--no-color', '--help', '-h', '--version']
 const unknown = args.find(a => a.startsWith('-') && !known.includes(a)), file = args.find(a => !a.startsWith('-'))
 const fail = message => { process.stderr.write(`litediff: ${message}\n`); process.exit(2) }
 const read = from => { try { return readFileSync(from, 'utf8') } catch (e) { return fail(`cannot read ${from || 'the standard input'}: ${e.message}`) } }
@@ -29,13 +29,8 @@ else {
   const files = parseDiff(read(file || 0).replace(/\x1b\[[\d;]*[mK]/g, ''))   // git colours what it sends to a pager
     .map(f => ({ ...f, title: (f.oldPath && f.oldPath !== f.path ? `${f.oldPath} → ` : '') + f.path, shown: has('--raw') ? f.rows : condense(f.rows, { path: f.path }) }))
   const safe = s => s.replace(/[\x00-\x1f\x7f-\x9f]/g, '�')
-  if (has('--html')) {
-    const css = readFileSync(new URL('../src/litediff.css', import.meta.url), 'utf8')
-    const text = s => s.replace(/[&<]/g, c => c === '&' ? '&amp;' : '&lt;')
-    process.stdout.write(`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>LiteDiff</title><style>${css}
-body{margin:24px;font:14px system-ui}h2{font:600 14px ui-monospace,monospace;margin:28px 0 8px}</style>
-${files.map(f => `<h2>${text(f.title)}</h2>${f.rows.length ? renderHtml(f.shown, { open }) : `<p>${text((f.notes || []).join(' · '))}</p>`}`).join('\n')}</html>\n`)
-  } else {
+  if (has('--json')) process.stdout.write(JSON.stringify(files.map(f => ({ path: f.path, oldPath: f.oldPath, notes: f.notes, rows: f.shown }))) + '\n')
+  else {
     process.stdout.write(files.map(f => [color ? `\x1b[1m${safe(f.title)}\x1b[0m` : f.title, ...(f.notes || []).map(safe), f.rows.length ? renderText(f.shown, { color, open }) : ''].filter(Boolean).join('\n')).join('\n\n') + '\n')
   }
 }

@@ -2,12 +2,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseDiff, condense } from '../src/litediff.js'
-import { renderText } from '../src/render.js'
+import { renderText } from '../bin/terminal.js'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const TITLES = {
   renames: 'A variable gets a better name', replaced: 'A component gives way to another one', imports: 'Imports gain and lose names',
-  'moved-imports': 'Imports change places', php: 'PHP', python: 'Python', go: 'Go', kept: 'What stays as it was',
+  'moved-imports': 'Imports change places', php: 'PHP', python: 'Python', go: 'Go', rust: 'Rust', kept: 'What stays as it was',
 }
 
 export const examples = Object.entries(TITLES).map(([name, title]) => {

@@ -1,7 +1,7 @@
 {
   "name": "litediff",
   "version": "0.1.0",
-  "description": "The best possible diff for a human brain: renames, imports and one-word changes read in one glance. Zero dependency, JavaScript, TypeScript, PHP, Python, Go.",
+  "description": "The best possible diff for a human brain: renames, imports and one-word changes read in one glance. Zero dependency, any UI. JavaScript, TypeScript, PHP, Python, Go, Rust.",
   "keywords": [
     "diff",
     "git-diff",
@@ -12,7 +12,9 @@
     "rename",
     "imports",
     "cli",
-    "git-pager"
+    "git-pager",
+    "rust",
+    "headless"
   ],
   "homepage": "https://github.com/Th3Mouk/LiteDiff#readme",
   "bugs": "https://github.com/Th3Mouk/LiteDiff/issues",
@@ -23,19 +25,12 @@
   "license": "MIT",
   "author": "Jérémy Marodon",
   "type": "module",
-  "sideEffects": [
-    "*.css"
-  ],
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./src/litediff.d.ts",
       "default": "./src/litediff.js"
-    },
-    "./render": {
-      "types": "./src/render.d.ts",
-      "default": "./src/render.js"
-    },
-    "./litediff.css": "./src/litediff.css"
+    }
   },
   "types": "./src/litediff.d.ts",
   "bin": {

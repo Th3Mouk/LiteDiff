@@ -15,10 +15,12 @@ test('reads a pipe, a file, and what git colours for a pager', () => {
   assert.equal(cli([], diff.replace(/^-.*/gm, '\x1b[31m$&\x1b[m')).stdout, piped.stdout)
 })
 
-test('--color, --raw, --html', () => {
+test('--color, --raw, --json', () => {
   assert.match(cli(['--color'], diff).stdout, /\x1b\[/)
   assert.doesNotMatch(cli(['--raw'], diff).stdout, /Renamed/)
-  assert.match(cli(['--html'], diff).stdout, /^<!DOCTYPE html>[\s\S]*data-kind="renamed"/)
+  const [file] = JSON.parse(cli(['--json'], diff).stdout)
+  assert.equal(file.path, 'renames.ts')
+  assert.equal(file.rows.filter(r => r.kind === 'renamed').length, 6)
 })
 
 test('says what is wrong', () => {

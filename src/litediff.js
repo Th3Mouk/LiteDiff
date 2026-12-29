@@ -1,6 +1,6 @@
 /**
  * LiteDiff: the best possible diff for a human brain. A diff in, a lighter one out, nothing lost.
- * One file, no dependency, no DOM: it runs in Node, in a browser, or copied into your project.
+ * One file, no dependency, no interface: it returns rows, you draw them with what you like.
  */
 
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/
@@ -136,7 +136,48 @@ const LANGUAGES = [
       return m && { key: `${m[1] || ''} ${m[2]}`, list: null, effect: m[1] === '_', names: [{ local: m[2], name: m[1] ? `${m[1]} ${m[2]}` : m[2], module: m[2] }] }
     },
   },
+  {
+    files: /\.rs$/i,
+    start: /^\s*(?:pub(?:\([^)]*\))? )?use [\w:{*]/,
+    done: s => /;\s*$/.test(s),
+    comment: /\/\/|\/\*/,
+    attribute: /^\s*#!?\[/,   // `#[cfg(test)]` above an import decides when it exists
+    read(one) {
+      const m = /^((?:pub(?:\([^)]*\))? )?use )([^;]+);$/.exec(one)
+      if (!m) return null
+      const [, start, tree] = m, names = rustNames(tree)
+      if (!names) return null
+      const group = /^((?:[\w#]+::)*)\{(.*)\}$/.exec(tree)
+      return { key: start + (group ? `${group[1]}{}` : tree), list: group ? splitOutside(group[2]) : null, ...(group ? around(one, '{', '}') : {}),
+        names: names.map(n => ({ ...n, local: start + n.local })) }
+    },
+  },
 ]
+/** Splits on the commas that are not inside inner braces. */
+function splitOutside(s) {
+  const out = ['']
+  let depth = 0
+  for (const c of s) {
+    if (c === '{') depth++
+    if (c === '}') depth--
+    if (c === ',' && !depth) out.push('')
+    else out[out.length - 1] += c
+  }
+  return out.map(x => x.trim()).filter(Boolean)
+}
+/** What a Rust `use` tree brings in, inner groups included; null when it is not one. */
+function rustNames(tree, prefix = '') {
+  const group = /^((?:::)?(?:[\w#]+::)*)\{(.*)\}$/.exec(tree)
+  if (group) {
+    const all = splitOutside(group[2]).map(x => rustNames(x, prefix + group[1]))
+    return all.includes(null) ? null : all.flat()
+  }
+  const m = /^((?:::)?(?:[\w#]+::)*)([\w#]+|\*)(?: as (\w+))?$/.exec(tree)
+  if (!m) return null
+  const own = m[2] === 'self' && prefix, module = own ? prefix.replace(/::$/, '') : prefix + m[1] + m[2]
+  const name = m[2] === '*' ? module : own ? module.split('::').pop() : m[2]
+  return [{ local: m[3] && m[3] !== '_' ? m[3] : m[3] === '_' ? module : name, name: m[3] ? `${name} as ${m[3]}` : name, module }]
+}
 const languageOf = path => LANGUAGES.find(l => l.files.test(path || '')) || null
 
 /** The import statements among `ids` (the rows of one side of a hunk), each with the rows it stands on. */
@@ -156,7 +197,9 @@ function statements(lang, rows, ids, inBlock) {
     const one = all.replace(/\s+/g, ' ').replace(/, ?([})])/, (_, c) => (c === '}' && /\{ /.test(all.replace(/\s+/g, ' ')) ? ' ' : '') + c).trim()
     const read = lang.read(one)
     if (!read) continue
-    out.push({ ...read, one: /^\s*/.exec(text)[0] + one, ids: ids.slice(k, end + 1) })
+    // the same import deeper in the file, or under a condition, is not the same import
+    const above = rows[ids[k - 1]]?.text, place = /^\s*/.exec(text)[0] + (above && lang.attribute?.test(above) ? above.trim() : '')
+    out.push({ ...read, key: place + read.key, names: read.names.map(n => ({ ...n, scope: place })), one: /^\s*/.exec(text)[0] + one, ids: ids.slice(k, end + 1) })
     k = end
   }
   return out
@@ -221,7 +264,7 @@ function blocks(rows, used) {
 function declares(text, name) {
   const n = name.replace(/\$/g, '\\$'), word = `(?<![\\w$])${n}(?![\\w$])`
   return new RegExp([
-    `\\b(?:const|let|var|function|class|interface|type|enum|trait|struct|def|func|fn|case)\\s+[&*]?${word}`,
+    `\\b(?:const|let|var|function|class|interface|type|enum|trait|struct|def|func|fn|mod|case)\\s+(?:mut\\s+)?[&*]?${word}`,
     `^\\s*(?:(?:const|let|var|export|public|private|protected|static|readonly|final)\\s+)*(?:[\\w?|\\\\]+\\s+)?${word}\\s*(?::[^=]+?)?\\s:?=\\s`,
     `\\b(?:function|def|func|fn)\\b[^(]*\\(.*${word}`,
     `[(,]\\s*${word}[^()]*\\)\\s*(?::[^=]+)?=>|${word}\\s*=>`,
@@ -307,12 +350,12 @@ export function renamesIn(rows) {
 
 /** What a run of import statements gained, lost, and takes from elsewhere. */
 function summary(before, after) {
-  const names = all => new Map(all.flatMap(s => s.names).map(n => [n.local, n]))
+  const names = all => new Map(all.flatMap(s => s.names).map(n => [`${n.scope} ${n.local}`, n]))
   const a = names(before), b = names(after), pick = ({ name, module }) => ({ name, module })
   return {
-    added: [...b.values()].filter(n => !a.has(n.local)).map(pick),
-    removed: [...a.values()].filter(n => !b.has(n.local)).map(pick),
-    changed: [...b.values()].filter(n => a.has(n.local) && (a.get(n.local).module !== n.module || a.get(n.local).name !== n.name)).map(n => ({ ...pick(n), was: pick(a.get(n.local)) })),
+    added: [...b.values()].filter(n => !a.has(`${n.scope} ${n.local}`)).map(pick),
+    removed: [...a.values()].filter(n => !b.has(`${n.scope} ${n.local}`)).map(pick),
+    changed: [...b].filter(([k, n]) => a.has(k) && (a.get(k).module !== n.module || a.get(k).name !== n.name)).map(([k, n]) => ({ ...pick(n), was: pick(a.get(k)) })),
   }
 }
 
@@ -361,7 +404,7 @@ export function condense(rows, options = {}) {
       const ids = range(lo + 1, hi), inBlock = !!lang.block && lang.block.open.test((HUNK.exec(rows[lo].text)?.[5] || '').trim())
       const before = statements(lang, rows, ids.filter(i => rows[i].t !== 'add'), inBlock)
       const after = statements(lang, rows, ids.filter(i => rows[i].t !== 'del'), inBlock)
-      for (const n of [...before, ...after].flatMap(s => s.names)) imported.add(n.local)
+      for (const n of [...before, ...after].flatMap(s => s.names)) imported.add(n.local.split(' ').pop())
       if (on.foldImports) {
         for (const [a, b] of importRuns(lang, rows, lo + 1, hi, before, after)) {
           const inside = all => all.filter(s => s.ids[0] >= a && s.ids.at(-1) < b)

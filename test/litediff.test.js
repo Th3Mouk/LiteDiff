@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { condense, parseDiff, parsePatch, renamesIn } from '../src/litediff.js'
-import { renderHtml, renderText } from '../src/render.js'
+import { renderText } from '../bin/terminal.js'
+import { renderHtml } from '../examples/html.js'
 import { code, inside, kinds, patch, run, sourceRows } from './helpers.js'
 
 test('a removed line that starts with "-- " is not taken for a file header', () => {
@@ -116,4 +118,29 @@ test('the code of a diff never becomes markup nor terminal commands', () => {
   const rows = run('a.ts', ['-import { a } from "<img src=x onerror=1>";', '+import { a, b } from "<img src=x onerror=1>";', '+\x1b]0;title\x07<script>'])
   assert.doesNotMatch(renderHtml(rows), /<img|<script/)
   assert.doesNotMatch(renderText(rows, { open: true }), /[\x07\x1b]/)
+})
+
+test('Rust: inner groups, renamed and re-exported names', () => {
+  const [, fold] = run('a.rs', ['-use std::{fs, io::{self, Read}};', '+use std::{fs, io::{self, Read, Write}};', '-use crate::tea::Leaf;', '+use crate::tea::Leaf as TeaLeaf;', ' pub use crate::cup::*;'])
+  assert.deepEqual(fold.added, [{ name: 'Write', module: 'std::io::Write' }, { name: 'Leaf as TeaLeaf', module: 'crate::tea::Leaf' }])
+  assert.deepEqual(fold.removed, [{ name: 'Leaf', module: 'crate::tea::Leaf' }])
+})
+
+test('Rust: an import that goes under a condition, or into a module, is not just moved', () => {
+  const lines = ['-use a::Tea;', ' use b::Cup;', ' #[cfg(test)]', '+use a::Tea;']
+  assert.ok(!kinds(run('a.rs', lines)).includes('moved'))
+  const fold = run('a.rs', ['-use a::Tea;', ' use b::Cup;', '+    use a::Tea;']).find(r => r.t === 'fold')
+  assert.deepEqual([fold.added.length, fold.removed.length], [1, 1])
+})
+
+test('Rust: a mutable variable is renamed, a lifetime is left alone', () => {
+  assert.deepEqual(renamesIn(run('a.rs', ['-let mut v = brew();', '-v.pour();', '+let mut pot = brew();', '+pot.pour();'])).map(n => n.as), ['renamed'])
+  assert.deepEqual(kinds(run('a.rs', ["-fn a<'a>(x: &'a str) {}", "+fn a<'b>(x: &'b str) {}"])), ['del', 'add'])
+})
+
+test('the package draws nothing: no markup, no style, no dependency', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.deepEqual(Object.keys(pkg.exports), ['.'])
+  assert.equal(pkg.dependencies, undefined)
+  assert.doesNotMatch(readFileSync(new URL('../src/litediff.js', import.meta.url), 'utf8'), /document\.|innerHTML|class=|\\x1b/)
 })

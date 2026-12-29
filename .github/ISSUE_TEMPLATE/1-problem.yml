@@ -1,0 +1,54 @@
+name: A problem
+description: A diff that hides a change, says something false, or breaks.
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: TypeScript
+    validations:
+      required: true
+  - type: textarea
+    id: before
+    attributes:
+      label: The code before
+      description: A few lines are enough. Change the names if the code is private.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: after
+    attributes:
+      label: The code after
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What LiteDiff shows
+      description: "`git diff --no-index before.ts after.ts | litediff --no-color --open`"
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What you would like to see
+      description: And what a reader would have missed.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`litediff --version`"
+    validations:
+      required: true

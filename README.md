@@ -36,8 +36,6 @@ npm install --global litediff
 git config --global pager.diff "litediff --color | less -R"
 ```
 
-Or get a page: `git diff main | litediff --html > review.html`
-
 ## What it does
 
 ### Renamed is not replaced
@@ -75,11 +73,12 @@ Imports that only changed places say so, and nothing more.
 | PHP | ✓ | ✓ |
 | Python | ✓ | ✓ |
 | Go | ✓ | ✓ |
+| Rust | ✓ | ✓ |
 
 In any other file, lines that only gained or lost one piece are still merged.
 
 <details>
-<summary>See PHP, Python and Go</summary>
+<summary>See PHP, Python, Go and Rust</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/php-dark.png">
@@ -92,6 +91,10 @@ In any other file, lines that only gained or lost one piece are still merged.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/go-dark.png">
   <img src="assets/go-light.png" alt="A Go function before and after LiteDiff.">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/rust-dark.png">
+  <img src="assets/rust-light.png" alt="A Rust function before and after LiteDiff.">
 </picture>
 
 </details>
@@ -115,20 +118,18 @@ LiteDiff reads text, it does not compile your code. Two limits to know:
 - It sees what the patch shows. Give it the whole files (`oldText`, `newText`) and it checks renames against them.
 - Reordering ordinary imports is called harmless. A JavaScript or Python module that does something when it is first loaded can prove that wrong.
 
-## Use it in your tool
+## Bring your own interface
 
-One file, no dependency, no DOM. It works in Node and in the browser, and takes the patches of the GitHub API as they are.
+LiteDiff decides **what** to show. How it looks is yours: React, Vue, Svelte, a terminal, an editor. The package holds no markup, no style and no dependency.
 
 ```js
-import { parsePatch, condense } from 'litediff'
-import { renderHtml } from 'litediff/render'
-import 'litediff/litediff.css'
+import { parsePatch, condense, renamesIn } from 'litediff'
 
-const rows = condense(parsePatch(patch), { path: 'src/Basket.tsx' })
-element.innerHTML = renderHtml(rows)
+const rows = condense(parsePatch(patch), { path: 'src/Basket.tsx' })   // a patch of the GitHub API works as it is
+const names = renamesIn(rows)                                          // [{ was: 'data', now: 'profile', as: 'renamed', count: 6 }]
 ```
 
-Already have your own diff view? Keep it. `condense` returns plain rows:
+You get plain rows to draw:
 
 | Row | What it is |
 |---|---|
@@ -136,23 +137,28 @@ Already have your own diff view? Keep it. `condense` returns plain rows:
 | `{ t: 'mix', kind, old, new, parts, from }` | Several lines shown as one. `kind` is `merged`, `moved`, `renamed` or `replaced`; `from` holds the original lines |
 | `{ t: 'fold', added, removed, changed, rows }` | A block of imports. `rows` is what opening it shows |
 
-`renamesIn(rows)` lists the new names, each once. The options are described in [`litediff.d.ts`](src/litediff.d.ts).
+A merged line is a list of `parts`, so drawing one takes a few lines. In React:
 
-For syntax colours, give `renderHtml` a `highlight(text)` function that returns HTML, built on Shiki, Prism or highlight.js.
+```jsx
+const TAG = { add: 'ins', del: 'del', was: 'del', now: 'ins' }
+
+const Line = ({ row }) => (
+  <code>
+    {row.parts.map(({ t, text }, i) => {
+      const Tag = TAG[t] ?? 'span'
+      return <Tag key={i} className={t}>{text}</Tag>
+    })}
+  </code>
+)
+```
+
+- Not in JavaScript? `git diff | litediff --json` gives the same rows to any program.
+- Want the look of the pictures? They are drawn by [`examples/html.js`](examples/html.js) and [`examples/html.css`](examples/html.css): copy what you like.
+- Every row and option is described in [`litediff.d.ts`](src/litediff.d.ts).
 
 ## Contribute
 
-Every picture above is made from a real before and after in [`examples/`](examples), and the tests play the same examples.
-
-```sh
-npm test                 # nothing to install
-npm run examples         # after a change in examples/ or in the rules: read what changed
-npm install && npm run screenshots
-```
-
-This repository uses SHA-256 object names: clone it with git 2.29 or later.
-
-A diff that still tires your eyes? [Open an issue](https://github.com/Th3Mouk/LiteDiff/issues/new) with the lines before and after. That is the best contribution there is.
+A diff that still tires your eyes, or one that hid something it should not have? **[Open an issue](https://github.com/Th3Mouk/LiteDiff/issues/new/choose) rather than a pull request**, with the lines before and after. That example is the best contribution there is: it becomes a test. [The guide](CONTRIBUTING.md) says how.
 
 ## Release
 

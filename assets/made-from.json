@@ -7,6 +7,7 @@
   "php-light.png": "ddc936a08588cd08",
   "python-light.png": "745b2429a7fc66ef",
   "go-light.png": "c7fcce2859e4c391",
+  "rust-light.png": "ccb2332ecbc9ddea",
   "kept-light.png": "eb11cd25f9813f15",
   "banner-dark.png": "4fbc6bab99c32685",
   "renames-dark.png": "16e7d4055aaaccc8",
@@ -16,6 +17,7 @@
   "php-dark.png": "9b461892c0bbfb55",
   "python-dark.png": "1524bf3294d7afb2",
   "go-dark.png": "64ac66220f4e2509",
+  "rust-dark.png": "e4d4afb5d9654d16",
   "kept-dark.png": "dbe18cdd883c0aa4",
   "social.png": "a8b30358a35792b8"
 }

@@ -2,11 +2,11 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { examples } from '../examples/index.js'
-import { renderHtml } from '../src/render.js'
+import { renderHtml } from '../examples/html.js'
 
-const css = readFileSync(new URL('../src/litediff.css', import.meta.url), 'utf8')
+const css = readFileSync(new URL('../examples/html.css', import.meta.url), 'utf8')
 const escape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const WORDS = /^(import|from|const|return|as|use|export|function|for|foreach|if|not|in|def|final|class|public|int|array|func|error|nil|null|namespace|package)$/
+const WORDS = /^(import|from|const|return|as|use|export|function|for|foreach|if|not|in|def|final|class|public|int|array|func|error|nil|null|namespace|package|let|mut|pub|fn|use|struct)$/
 
 /** A few colours for the pictures. On your page, plug in Shiki, Prism or highlight.js. */
 export const highlight = text => (text.match(/"[^"]*"?|`[^`]*`?|\$?[\p{L}_][\p{L}\p{N}_]*|[^\p{L}_$"`]+|./gu) || [])

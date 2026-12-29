@@ -1,0 +1,14 @@
+          ≈ Renamed  [~m~] → {~boxes_by_tea~} × 3
+@@ -1,11 +1,11 @@
+          › Imports  {+BufRead+} [-Supplier-]
+   1    1   use std::collections::HashMap;
+   2    2 ± use std::io::{self, {+BufRead,+} Read};
+   3    3 ± use teashop::stock::{Shelf, [-Supplier-]};
+   4    4
+   5    5   pub fn count_boxes(shelf: &Shelf) -> HashMap<String, u32> {
+   6    6 ≈     let mut [~m~]{~boxes_by_tea~} = HashMap::new();
+   7    7       for item in shelf.boxes() {
+   8    8 ≈         *{~boxes_by_tea~}.entry(item.tea.clone()).or_insert(0) += 1;
+   9    9       }
+  10   10 ≈     {~boxes_by_tea~}
+  11   11   }

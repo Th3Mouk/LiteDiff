@@ -1,0 +1,20 @@
+diff --git a/rust.rs b/rust.rs
+--- a/rust.rs
++++ b/rust.rs
+@@ -1,11 +1,11 @@
+ use std::collections::HashMap;
+-use std::io::{self, Read};
+-use teashop::stock::{Shelf, Supplier};
++use std::io::{self, BufRead, Read};
++use teashop::stock::{Shelf};
+ 
+ pub fn count_boxes(shelf: &Shelf) -> HashMap<String, u32> {
+-    let mut m = HashMap::new();
++    let mut boxes_by_tea = HashMap::new();
+     for item in shelf.boxes() {
+-        *m.entry(item.tea.clone()).or_insert(0) += 1;
++        *boxes_by_tea.entry(item.tea.clone()).or_insert(0) += 1;
+     }
+-    m
++    boxes_by_tea
+ }
