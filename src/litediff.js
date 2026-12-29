@@ -229,16 +229,24 @@ function mergeImports(rows, before, after, maxWidth, put) {
     const moved = !b.list || (a.list.length === b.list.length && a.list.every(x => b.list.includes(x)))
     const parts = moved ? [{ t: 'same', text: b.one }] : [{ t: 'same', text: b.head }]
     if (!moved) {
-      mergeLists(a.list, b.list).forEach(([text, t], i, all) => {
-        const last = i === all.length - 1
-        parts.push({ t, text: text + (last ? '' : ',') })
-        if (!last) parts.push({ t: 'same', text: ' ' })
+      // a comma belongs to the side that has a name after it, so that each side reads exactly as it was written
+      const list = mergeLists(a.list, b.list), more = (i, gone) => list.slice(i + 1).some(x => x[1] !== gone)
+      list.forEach(([text, t], i) => {
+        append(parts, t, text)
+        const was = t !== 'add' && more(i, 'add'), now = t !== 'del' && more(i, 'del')
+        if (was || now) append(parts, was && now ? 'same' : was ? 'del' : 'add', ', ')
       })
-      parts.push({ t: 'same', text: b.tail })
+      append(parts, 'same', b.tail)
     }
     if (parts.reduce((n, p) => n + p.text.length, 0) > maxWidth) continue
     put(b.ids[0], ids, { kind: moved ? 'moved' : 'merged', parts, old: rows[a.ids[0]].old, new: rows[b.ids[0]].new })
   }
+}
+
+/** Adds text to a list of parts, in the last one when it is of the same kind. */
+function append(parts, t, text) {
+  if (parts.at(-1)?.t === t) parts.at(-1).text += text
+  else if (text) parts.push({ t, text })
 }
 
 const TOKEN = /[\p{L}_$][\p{L}\p{N}_$]*|\d[\w.]*|\s+|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|./gu
@@ -301,8 +309,7 @@ function findRenames(rows, used, texts, imported) {
 /** Two lines as one: the same line under its new names, or one that also gained, or lost, a single piece. */
 function mergeLines(rows, used, renames, on, put) {
   const renamed = x => x.map(t => renames.get(t)?.now ?? t)
-  const add = (parts, t, text) => { if (parts.at(-1)?.t === t) parts.at(-1).text += text; else if (text) parts.push({ t, text }) }
-  const kept = (parts, x) => x.forEach(t => { const to = renames.get(t); if (to) parts.push({ t: 'was', text: t, as: to.as }, { t: 'now', text: to.now, as: to.as }); else add(parts, 'same', t) })
+  const kept = (parts, x) => x.forEach(t => { const to = renames.get(t); if (to) parts.push({ t: 'was', text: t, as: to.as }, { t: 'now', text: to.now, as: to.as }); else append(parts, 'same', t) })
   const row = (d, a, kind, parts) => put(a, [d, a], { kind, parts, old: rows[d].old, new: rows[a].new })
   for (const block of blocks(rows, used)) {
     let from = 0
@@ -329,23 +336,61 @@ function mergeLines(rows, used, renames, on, put) {
       if (head + tail !== short.length || !/[\p{L}\p{N}]/u.test(piece) || !long.slice(0, head).join('').trim() || namesIn(short.join('')).size < 2) continue
       const parts = []
       kept(parts, x.slice(0, head))
-      add(parts, gained ? 'add' : 'del', piece)
+      append(parts, gained ? 'add' : 'del', piece)
       kept(parts, x.slice(x.length - tail))
       row(d, a, 'merged', parts)
     }
   }
 }
 
+// ── for the one who draws ───────────────────────────────────────────────────────────────────────
+
 /** The new names of condensed rows, each once: [{ was, now, as, count }], `as` being 'renamed' or 'replaced'. */
 export function renamesIn(rows) {
   const out = new Map()
-  for (const { parts = [] } of rows) parts.forEach((p, i) => {
+  for (const { parts = [] } of rows.flatMap(r => r.rows || [r])) parts.forEach((p, i) => {
     if (p.t !== 'was') return
-    const now = parts[i + 1].text, seen = out.get(p.text) || { was: p.text, now, as: p.as, count: 0 }
+    const seen = out.get(p.text) || { was: p.text, now: parts[i + 1].text, as: p.as, count: 0 }
     seen.count++
     out.set(p.text, seen)
   })
   return [...out.values()]
+}
+
+const GONE = new Set(['del', 'was']), COME = new Set(['add', 'now'])
+
+/** A row as one line of code, `side` being 'new' or 'old'. Names of an import that only changed order are in their new order on both sides. */
+export function textOf(row, side = 'new') {
+  const hidden = side === 'old' ? COME : GONE
+  return row.parts ? row.parts.filter(p => !hidden.has(p.t)).map(p => p.text).join('') : row.text
+}
+
+/**
+ * The parts of a merged row with the syntax colours of your highlighter: each part gets `tokens`, cut where it starts and
+ * ends. Give the tokens of `textOf(row)`, and of `textOf(row, 'old')` to colour what is gone too. A token is any object
+ * with its text in `content`, as Shiki writes them; everything else in it is kept.
+ */
+export function withTokens(row, tokens, oldTokens) {
+  const line = side => side && { side, at: 0, text: side.map(t => t.content).join('') }
+  const now = line(tokens), old = line(oldTokens), usable = (l, side) => l && l.text === textOf(row, side)
+  const read = { now: usable(now, 'new') && now, old: usable(old, 'old') && old }
+  return row.parts.map(p => {
+    const from = read[GONE.has(p.t) ? 'old' : 'now']
+    const cut = from ? slice(from.side, from.at, from.at + p.text.length) : [{ content: p.text }]
+    if (read.now && !GONE.has(p.t)) read.now.at += p.text.length
+    if (read.old && !COME.has(p.t)) read.old.at += p.text.length
+    return { ...p, tokens: cut }
+  })
+}
+function slice(tokens, from, to) {
+  const out = []
+  let at = 0
+  for (const t of tokens) {
+    const content = t.content.slice(Math.max(0, from - at), Math.max(0, to - at))
+    if (content) out.push({ ...t, content })
+    at += t.content.length
+  }
+  return out
 }
 
 /** What a run of import statements gained, lost, and takes from elsewhere. */
@@ -426,5 +471,12 @@ export function condense(rows, options = {}) {
     out.push(...(inside.length > 1 ? [{ t: 'fold', kind: 'imports', ...names, rows: inside }] : inside))
     at = b
   }
-  return [...out, ...shown(at, rows.length)]
+  out.push(...shown(at, rows.length))
+  const told = new Set()
+  for (const p of out.flatMap(r => r.rows || [r]).flatMap(r => r.parts || [])) {
+    if (p.t !== 'was' || told.has(p.text)) continue
+    p.first = true
+    told.add(p.text)
+  }
+  return out
 }

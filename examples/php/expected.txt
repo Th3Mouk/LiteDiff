@@ -6,7 +6,7 @@
    6    6   use TeaShop\Catalog\Entity\Tea;
    7      − use TeaShop\Catalog\Entity\Origin;
         7 + use TeaShop\Catalog\Event\TeasImported;
-   8    8 ± use TeaShop\Stock\{Shelf, Supplier, {+Warehouse+}};
+   8    8 ± use TeaShop\Stock\{Shelf, Supplier{+, Warehouse+}};
    9    9
   10   10   final class TeaImporter
   11   11   {

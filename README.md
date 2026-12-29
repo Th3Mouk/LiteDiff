@@ -152,6 +152,13 @@ const Line = ({ row }) => (
 )
 ```
 
+What you would otherwise have to work out yourself:
+
+- **Syntax colours**: `withTokens(row, newTokens, oldTokens)` cuts the tokens of your highlighter along the parts. Shiki's fit as they are. `textOf(row)` and `textOf(row, 'old')` give the lines to colour.
+- **Old names**: a part `was` carries `first: true` the first time its name is seen. For a rename, drawing the old name only there is enough.
+- **Comments on a line**: `row.new` and `row.old` are the line numbers of a merged row, and `row.from` its original lines.
+- **A shortened patch**, as GitHub sends for very large files: pass `renames: false`, since nobody can tell that the old name is really gone.
+- **No bundler**: `https://cdn.jsdelivr.net/npm/litediff` is one script that defines `LiteDiff`, with the same functions.
 - Not in JavaScript? `git diff | litediff --json` gives the same rows to any program.
 - Want the look of the pictures? They are drawn by [`examples/html.js`](examples/html.js) and [`examples/html.css`](examples/html.css): copy what you like.
 - Every row and option is described in [`litediff.d.ts`](src/litediff.d.ts).

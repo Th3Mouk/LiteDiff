@@ -30,7 +30,8 @@
     ".": {
       "types": "./src/litediff.d.ts",
       "default": "./src/litediff.js"
-    }
+    },
+    "./global": "./dist/litediff.global.js"
   },
   "types": "./src/litediff.d.ts",
   "bin": {
@@ -38,7 +39,8 @@
   },
   "files": [
     "src",
-    "bin"
+    "bin",
+    "dist"
   ],
   "engines": {
     "node": ">=20"
@@ -47,10 +49,13 @@
     "test": "node --test",
     "examples": "node scripts/examples.js",
     "screenshots": "node scripts/screenshots.js",
-    "prepublishOnly": "node --test"
+    "prepublishOnly": "node --test",
+    "prepack": "node scripts/global.js"
   },
   "devDependencies": {
     "@fontsource-variable/jetbrains-mono": "5.2.8",
     "playwright-core": "1.57.0"
-  }
+  },
+  "unpkg": "./dist/litediff.global.js",
+  "jsdelivr": "./dist/litediff.global.js"
 }

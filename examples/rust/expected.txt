@@ -2,8 +2,8 @@
 @@ -1,11 +1,11 @@
           › Imports  {+BufRead+} [-Supplier-]
    1    1   use std::collections::HashMap;
-   2    2 ± use std::io::{self, {+BufRead,+} Read};
-   3    3 ± use teashop::stock::{Shelf, [-Supplier-]};
+   2    2 ± use std::io::{self, {+BufRead, +}Read};
+   3    3 ± use teashop::stock::{Shelf[-, Supplier-]};
    4    4
    5    5   pub fn count_boxes(shelf: &Shelf) -> HashMap<String, u32> {
    6    6 ≈     let mut [~m~]{~boxes_by_tea~} = HashMap::new();

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { condense, parseDiff, parsePatch, renamesIn } from '../src/litediff.js'
+import { condense, parseDiff, parsePatch, renamesIn, textOf, withTokens } from '../src/litediff.js'
 import { renderText } from '../bin/terminal.js'
 import { renderHtml } from '../examples/html.js'
 import { code, inside, kinds, patch, run, sourceRows } from './helpers.js'
@@ -41,9 +41,9 @@ test('a value import that becomes a type import is a change', () => {
 
 test('default, namespace and several-line imports', () => {
   const [, fold] = run('a.tsx', ['-import React, { useState, useMemo } from "react";', '-import * as z from "zod";', '+import React, { useMemo } from "react";', '+import * as z from "zod/mini";'])
-  assert.equal(code(fold.rows.find(r => r.kind === 'merged')), 'import React, { <del:useState,> useMemo } from "react";')
+  assert.equal(code(fold.rows.find(r => r.kind === 'merged')), 'import React, { <del:useState, >useMemo } from "react";')
   const long = run('a.ts', ['-import { a, b } from "m";', '+import {', '+    a,', '+    b,', '+    c,', '+} from "m";'])
-  assert.equal(code(inside(long).find(r => r.kind === 'merged')), 'import { a, b, <add:c> } from "m";')
+  assert.equal(code(inside(long).find(r => r.kind === 'merged')), 'import { a, b<add:, c> } from "m";')
 })
 
 test('code next to the imports is never hidden in the fold', () => {
@@ -140,7 +140,38 @@ test('Rust: a mutable variable is renamed, a lifetime is left alone', () => {
 
 test('the package draws nothing: no markup, no style, no dependency', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.deepEqual(Object.keys(pkg.exports), ['.'])
+  assert.ok(!Object.values(pkg.exports).some(x => /css|html/.test(JSON.stringify(x))))
   assert.equal(pkg.dependencies, undefined)
   assert.doesNotMatch(readFileSync(new URL('../src/litediff.js', import.meta.url), 'utf8'), /document\.|innerHTML|class=|\\x1b/)
+})
+
+test('each side of a merged import reads as it was written', () => {
+  const lists = ['a, b, c', 'a', 'b, c', 'a, c, d', 'c, d, e', 'x, a, y, c', 'a, b', 'd']
+  for (const old of lists) for (const now of lists) {
+    const lines = [`import { ${old} } from "m";`, `import { ${now} } from "m";`]
+    for (const r of inside(run('a.ts', [`-${lines[0]}`, `+${lines[1]}`])).filter(r => r.kind === 'merged')) assert.deepEqual([textOf(r, 'old'), textOf(r)], lines)
+  }
+})
+
+test('the old name of a rename is marked where it is first seen', () => {
+  const rows = run('a.ts', ['-const a1 = load();', '-pour(a1);', '+const tea = load();', '+pour(tea);'])
+  assert.deepEqual(rows.flatMap(r => r.parts || []).filter(p => p.t === 'was').map(p => p.first), [true, undefined])
+})
+
+test('syntax colours are cut to the parts of a merged line, on both sides', () => {
+  const row = run('a.ts', ['-pour(tea);', '+pour(tea, cup);'])[1], token = (content, color) => ({ content, color })
+  const now = [token('pour', 'blue'), token('(tea, cup)', 'black'), token(';', 'grey')]
+  assert.deepEqual(withTokens(row, now).map(p => [p.t, p.tokens]), [
+    ['same', [token('pour', 'blue'), token('(tea', 'black')]], ['add', [token(', cup', 'black')]], ['same', [token(')', 'black'), token(';', 'grey')]]])
+  const lost = run('a.ts', ['-pour(tea, cup);', '+pour(tea);'])[1]
+  assert.deepEqual(withTokens(lost, [token('pour(tea);', 'black')], now)[1].tokens, [token(', cup', 'black')])
+  assert.deepEqual(withTokens(row, [token('another line', 'red')])[1].tokens, [{ content: ', cup' }], 'tokens of another line are not used')
+  assert.deepEqual(withTokens(row)[1].tokens, [{ content: ', cup' }])
+})
+
+test('the script for a page without modules gives the same functions', async () => {
+  const { page } = await import('../scripts/global.js'), all = await import('../src/litediff.js')
+  const LiteDiff = new Function(`${page()}; return LiteDiff`)()
+  assert.deepEqual(Object.keys(LiteDiff).sort(), Object.keys(all).sort())
+  assert.equal(LiteDiff.condense(parsePatch(patch('-green tea', '+green tea and honey')))[1].kind, 'merged')
 })

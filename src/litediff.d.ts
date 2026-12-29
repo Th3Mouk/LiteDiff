@@ -10,6 +10,8 @@ export interface Part {
   text: string
   /** On `was` and `now`. `replaced`: the declaration was not seen changing its name, it may be another thing. */
   as?: 'renamed' | 'replaced'
+  /** On `was`: the first line of the file that has this name. Drawing the old name of a rename only there is enough. */
+  first?: true
 }
 
 /** Several source rows shown as one line. `from` holds them all. */
@@ -56,4 +58,10 @@ export interface DiffFile { path: string; oldPath: string; notes?: string[]; row
 export function parsePatch(patch: string): SourceRow[]
 export function parseDiff(diff: string): DiffFile[]
 export function condense(rows: SourceRow[], options?: Options): Row[]
+/** A row as one line of code. `new` by default. Names of an import that only changed order are in their new order on both sides. */
+export function textOf(row: SourceRow | MixRow, side?: 'new' | 'old'): string
+/** A piece of coloured code: Shiki's tokens fit as they are. */
+export interface Token { content: string }
+/** The parts of a merged row, each with the tokens of your highlighter that it covers. */
+export function withTokens<T extends Token>(row: MixRow, tokens?: T[] | null, oldTokens?: T[] | null): (Part & { tokens: (T | Token)[] })[]
 export function renamesIn(rows: Row[]): { was: string; now: string; as: 'renamed' | 'replaced'; count: number }[]

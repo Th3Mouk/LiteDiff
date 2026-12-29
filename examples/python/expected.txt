@@ -1,8 +1,8 @@
           ≈ Renamed  [~res~] → {~low_boxes~} × 3
 @@ -1,9 +1,9 @@
           › Imports  {+datetime+} [-count_boxes-]
-   1    1 ± from datetime import date, {+datetime,+} timedelta
-   2    2 ± from teashop.stock import Shelf, [-count_boxes-]
+   1    1 ± from datetime import date, {+datetime, +}timedelta
+   2    2 ± from teashop.stock import Shelf[-, count_boxes-]
    3    3   import json
    4    4
    5    5   def restock(shelf: Shelf, today: date) -> list[Order]:
