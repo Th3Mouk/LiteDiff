@@ -17,11 +17,16 @@ export interface Part {
   first?: true
 }
 
-/** Several source rows shown as one line. `from` holds them all. */
+/**
+ * Several source rows shown as one line. `from` holds them all.
+ * `wrapped`: the same code, only its line breaks are new. A line cut into several gives one such row per line, with the items it
+ * gained as plain `add` rows between them. Several lines joined into one give one row: `merged` when it also lost something.
+ */
 export interface MixRow {
   t: 'mix'
-  kind: 'merged' | 'moved' | 'renamed' | 'replaced' | 'indented'
-  old: number
+  kind: 'merged' | 'moved' | 'renamed' | 'replaced' | 'indented' | 'wrapped'
+  /** Missing on a `wrapped` row that is not the first one of its line: only the first stands for the old line. */
+  old?: number
   new: number
   parts: Part[]
   from: SourceRow[]
@@ -59,6 +64,8 @@ export interface Options {
   mergeLines?: boolean
   renames?: boolean
   foldIndents?: boolean
+  /** A line cut into several, or several joined into one, in the layout of the new code. */
+  wraps?: boolean
   /** No merged line gets longer than this. Default: 160. */
   maxWidth?: number
   /** The whole file before the change, to check a rename beyond the lines of the patch. */

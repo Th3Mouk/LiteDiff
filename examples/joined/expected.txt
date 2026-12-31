@@ -1,0 +1,8 @@
+@@ -2,12 +2,7 @@
+   2    2
+   3    3   public function brew(Tea $tea): Cup
+   4    4   {
+   5    5 ±     $this->kettle->heat($tea->temperature(), $tea->water(), [-$this->clock->now(), -]silent: true);
+  11    6
+  12    7       return new Cup($tea);
+  13    8   }

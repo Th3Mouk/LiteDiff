@@ -14,7 +14,7 @@
 
 A line diff makes you compare two lines to find the one word that changed. Over a whole review, that is a lot of reading for nothing.
 
-LiteDiff takes the diff you already have and removes what your brain should not have to process: **renames, imports, blocks that only moved sideways, and lines that only gained or lost one piece**. Every original line stays within reach.
+LiteDiff takes the diff you already have and removes what your brain should not have to process: **renames, imports, blocks that only moved sideways, lines that were only cut or joined, and lines that only gained or lost one piece**. Every original line stays within reach.
 
 ### A rename is told once
 
@@ -53,7 +53,7 @@ Like it? [Make it your git pager](docs/terminal.md).
 
 ## Put it in your interface
 
-LiteDiff decides **what** to show. How it looks is yours: React, Vue, Svelte, a terminal, an editor. 30 kB, no dependency, no markup, no style.
+LiteDiff decides **what** to show. How it looks is yours: React, Vue, Svelte, a terminal, an editor. 40 kB, no dependency, no markup, no style.
 
 ```js
 import { parsePatch, condense } from 'litediff'

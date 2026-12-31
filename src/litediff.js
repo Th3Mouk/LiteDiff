@@ -363,6 +363,129 @@ function gatherShifted(rows, skip) {
   return { rows: out, runs }
 }
 
+// ── one line cut into several, several joined into one ─────────────────────────────────────────
+
+/** Languages where a line break between brackets says nothing to the computer. */
+const FREE_BREAKS = path => FREE_INDENT.test(path) || /\.pyi?$/i.test(path)
+const STRINGS = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g
+const CLOSER = /^(?:\/?>|[)\]}])/
+/** A line whose breaks may count: a comment, a text over several lines, what a `return` alone would cut, an operator that would start a statement. */
+const breaksCount = s => {
+  const code = s.replace(STRINGS, '0')
+  return /["'`]|(^|[^:])\/\/|\/\*|<!--|(^|\s)(#|--)|^\s*[*+-]|<<<|\b(return|throw|yield|break|continue)\s*$/.test(code)
+    || /[>}][^<>={}()]*[^<>={}()\s][^<>={}()]*<\/|(?<!=)[>}]\s+[<{].*<\//.test(code)   // the text of a page: its spaces show
+}
+/** In Python and Rust, `(a,)` is not `(a)`: may the comma that ends line `i` be left out? */
+function looseComma(lines, i, path) {
+  if (!/\.(pyi?|rs)$/i.test(path)) return true
+  const lead = k => leadOf(lines[k]).length
+  let open = i - 1
+  while (open > 0 && lead(open) >= lead(i)) open--
+  if (/\w\($/.test(lines[open]) && !/\b(return|yield|in|if|and|or|not|else|is|assert|del|await|match)\($/.test(lines[open])) return true
+  for (let k = open + 1; k < i; k++) if (lead(k) === lead(i) && lines[k].endsWith(',')) return true
+  return false
+}
+
+/**
+ * Is `lines` the line `one` with its items below each other? Every piece of `one` must be there, in order, as whole lines.
+ * Answers where each line stands in `one`: [from, to, comma left out], or null for a line that `one` does not have.
+ */
+function layOut(one, lines, path) {
+  const text = lines.map(l => l.trim()), seen = new Set()
+  const go = (i, at) => {
+    while (one[at] === ' ' || one[at] === '\t') at++
+    if (i === lines.length) return at === one.length ? [] : null
+    const key = `${i} ${at}`
+    if (seen.has(key)) return null
+    seen.add(key)
+    const fits = t => one.startsWith(t, at) && !(/\w$/.test(t) && /\w/.test(one[at + t.length] || ''))
+    const short = text[i].endsWith(',') && i > 0 && text[i].slice(0, -1)
+    const end = fits(text[i]) ? at + text[i].length : short && fits(short) && CLOSER.test(one.slice(at + short.length).trimStart()) && looseComma(lines, i, path) ? at + short.length : -1
+    let rest = end < 0 ? null : go(i + 1, end)
+    if (rest) return [[at, end, end - at < text[i].length], ...rest]
+    rest = i > 0 && i < lines.length - 1 ? go(i + 1, at) : null
+    return rest && [null, ...rest]
+  }
+  const found = go(0, leadOf(one).length)
+  return found && found.slice(1, -1).some((p, i) => p && /[\p{L}\p{N}]/u.test(text[i + 1])) ? found : null
+}
+
+/** The lines that open, hold at least one deeper line, and close at the same column: [[from, to]…]. */
+function spansOf(rows, ids) {
+  const lead = ids.map(i => rows[i].text.trim() ? leadOf(rows[i].text).length : -1), out = []
+  for (let s = 0; s < ids.length; s++) {
+    let e = s + 1
+    while (lead[s] >= 0 && e < ids.length && e - s < 80 && lead[e] > lead[s]) e++
+    if (e - s > 1 && lead[e] === lead[s] && CLOSER.test(rows[ids[e]].text.trim())) out.push([s, e + 1])
+  }
+  return out
+}
+
+/** The rows with each cut or joined line next to what it became: { rows, wraps: [{ one, lines, places }…] }. `runs` stay where they are. */
+function gatherWrapped(rows, runs, path, skip) {
+  const out = rows.slice(), wraps = [], shifted = new Set(runs.flatMap(([a, b]) => range(a, b)))
+  for (let i = 0; i < rows.length;) {
+    const start = i, del = [], add = [], next = t => i < rows.length && rows[i].t === t && !shifted.has(i)
+    while (next('del')) del.push(i++)
+    while (next('add')) add.push(i++)
+    if (i === start) i++
+    if (!del.length || !add.length || del.length + add.length < 4) continue
+    const found = []
+    for (const [ones, many, cut] of [[del, add, true], [add, del, false]]) for (const [s, e] of spansOf(rows, many)) {
+      const lines = many.slice(s, e).map(k => rows[k].text)
+      let risky = null
+      for (const [k, id] of ones.entries()) {
+        const one = rows[id].text
+        if (!one.trimStart().startsWith(lines[0].trim()) || (!FREE_INDENT.test(path) && leadOf(one) !== leadOf(lines[0]))) continue
+        risky ??= skip(lines[0]) || lines.some(breaksCount)
+        const places = !risky && !breaksCount(one) && layOut(one.trimEnd(), lines, path)
+        if (places) { found.push({ del: cut ? [k, k + 1] : [s, e], add: cut ? [s, e] : [k, k + 1], places, cut }); break }
+      }
+    }
+    const order = []
+    let d = 0, a = 0
+    for (const f of found.sort((x, y) => x.del[0] - y.del[0] || y.places.length - x.places.length)) {
+      if (f.del[0] < d || f.add[0] < a) continue
+      order.push(...del.slice(d, f.del[0]), ...add.slice(a, f.add[0]))
+      const at = start + order.length, n = f.del[1] - f.del[0]
+      order.push(...del.slice(...f.del), ...add.slice(...f.add))
+      d = f.del[1]
+      a = f.add[1]
+      wraps.push({ cut: f.cut, places: f.places, one: f.cut ? at : at + n, lines: f.cut ? range(at + 1, start + order.length) : range(at, at + n) })
+    }
+    order.push(...del.slice(d), ...add.slice(a))
+    order.forEach((from, k) => { out[start + k] = rows[from] })
+  }
+  return { rows: out, wraps }
+}
+
+/** The joined line, with what was lost on the way where it stood. */
+function joinedParts(one, texts, places) {
+  const parts = []
+  let at = 0, lost = [], comma = false
+  const tell = closes => {
+    if (!lost.length) return
+    let text = lost.join(' ')
+    const before = one.slice(0, at), glued = /[^\s([{]$/.test(before)
+    if (closes) text = text.replace(/,$/, '')
+    append(parts, 'del', comma ? `, ${text}` : glued ? ` ${text}` : closes && /[([{]$/.test(before) ? text : `${text} `)
+    lost = []
+  }
+  places.forEach((p, i) => {
+    if (!p) return lost.push(texts[i].trim())
+    // the space before a piece goes with what precedes it, except when a lost item comes with its own comma
+    const gap = !comma && lost.length ? p[0] : at
+    append(parts, 'same', one.slice(at, gap))
+    at = gap
+    tell(CLOSER.test(one.slice(p[0])))
+    append(parts, 'same', one.slice(at, p[1]))
+    at = p[1]
+    comma = p[2]
+  })
+  append(parts, 'same', one.slice(at))
+  return parts
+}
+
 /** Does this text give `name` its meaning: a declaration, an assignment, a parameter? */
 function declares(text, name) {
   const n = name.replace(/\$/g, '\\$'), word = `(?<![\\w$])${n}(?![\\w$])`
@@ -524,15 +647,16 @@ const range = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, k) => a +
  * The same rows, fewer of them. Rows it is not sure about come back untouched.
  *
  * @param {Row[]} rows     what `parsePatch` returns
- * @param {object} options path: chooses the language · foldImports, mergeImports, mergeLines, renames, foldIndents: the five
+ * @param {object} options path: chooses the language · foldImports, mergeImports, mergeLines, renames, foldIndents, wraps: the
  *                         rules, all on · maxWidth: no merged line longer than this · oldText, newText: the whole file before and
  *                         after, to check a rename beyond the lines the patch shows
  */
 export function condense(rows, options = {}) {
-  const on = { foldImports: true, foldIndents: true, mergeImports: true, mergeLines: true, renames: true, maxWidth: 160, ...options }
+  const on = { foldImports: true, foldIndents: true, mergeImports: true, mergeLines: true, renames: true, wraps: true, maxWidth: 160, ...options }
   const lang = languageOf(on.path), used = new Set(), merged = new Map(), folds = [], imported = new Set()
   const shifted = on.foldIndents && FREE_INDENT.test(on.path || '') ? gatherShifted(rows, text => !!lang?.start.test(text)) : { rows, runs: [] }
-  rows = shifted.rows
+  const wrapped = on.wraps && FREE_BREAKS(on.path || '') ? gatherWrapped(shifted.rows, shifted.runs, on.path, text => !!lang?.start.test(text)) : { ...shifted, wraps: [] }
+  rows = wrapped.rows
   const put = (at, ids, row) => {
     if (ids.some(i => used.has(i))) return
     ids.forEach(i => used.add(i))
@@ -553,6 +677,16 @@ export function condense(rows, options = {}) {
       put(i, [i, i + 1], { kind: 'indented', parts, old: rows[i].old, new: rows[i + 1].new })
     }
     folds.push({ a, b, kind: 'indent', by: gained ? by : -by })
+  }
+  for (const { cut, one, lines, places } of wrapped.wraps) {
+    // the layout of the new code is the one to show: its lines when it was cut, its only line when it was joined
+    if (cut) lines.forEach((i, k) => {
+      if (places[k]) put(i, k ? [i] : [one, i], { kind: 'wrapped', parts: [{ t: 'same', text: rows[i].text }], ...(k ? {} : { old: rows[one].old }), new: rows[i].new })
+    })
+    else {
+      const parts = joinedParts(rows[one].text, lines.map(i => rows[i].text), places)
+      if (parts.reduce((n, p) => n + p.text.length, 0) <= Math.max(on.maxWidth, rows[one].text.length)) put(one, [...lines, one], { kind: parts.length > 1 ? 'merged' : 'wrapped', parts, old: rows[lines[0]].old, new: rows[one].new })
+    }
   }
   if (lang) {
     for (let lo = 0; lo < rows.length; lo++) {

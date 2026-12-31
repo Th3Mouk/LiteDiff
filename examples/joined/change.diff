@@ -1,0 +1,17 @@
+diff --git a/joined.php b/joined.php
+--- a/joined.php
++++ b/joined.php
+@@ -2,12 +2,7 @@
+ 
+ public function brew(Tea $tea): Cup
+ {
+-    $this->kettle->heat(
+-        $tea->temperature(),
+-        $tea->water(),
+-        $this->clock->now(),
+-        silent: true,
+-    );
++    $this->kettle->heat($tea->temperature(), $tea->water(), silent: true);
+ 
+     return new Cup($tea);
+ }

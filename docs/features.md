@@ -7,6 +7,7 @@ Each rule can be turned off, alone: `condense(rows, { foldIndents: false })`.
 | [Renamed, or replaced](#renamed-is-not-replaced) | `renames` | JavaScript, TypeScript, JSX, Vue, Svelte, Astro, PHP, Python, Go, Rust |
 | [Imports in one line](#imports-in-one-line) | `foldImports`, `mergeImports` | The same ones |
 | [Blocks that moved sideways](#blocks-that-moved-sideways) | `foldIndents` | All of these except Python, plus Java, Kotlin, C, C++, C#, Swift, Dart, Ruby, Lua, CSS, HTML, JSON, SQL, Terraform, GraphQL |
+| [Lines cut or joined](#lines-cut-or-joined) | `wraps` | The languages of the line above, plus Python |
 | [One piece more, or less](#one-piece-more-or-less) | `mergeLines` | Any text |
 
 ## Renamed is not replaced
@@ -74,6 +75,29 @@ A block is folded from three lines on. The lines stay as git wrote them:
 - when a text over several lines starts or ends nearby, because its spaces count;
 - when the block also went past another statement: it did not only move sideways.
 
+## Lines cut or joined
+
+Give a component one more property and the formatter puts them all on their own line. Git then shows everything as new. LiteDiff shows the new layout, and marks only what was added.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/wrapped-dark.png">
+  <img src="../assets/wrapped-light.png" alt="A one-line component is cut into seven lines and gains a label. In git diff, eight red and green lines. In LiteDiff, only the label is green.">
+</picture>
+
+It works both ways: when the new code is a single line, you get that line, with what it lost in its place.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/joined-dark.png">
+  <img src="../assets/joined-light.png" alt="A PHP call over six lines becomes one line. LiteDiff shows that line, with the argument it lost struck through.">
+</picture>
+
+The comma that ends the last item comes and goes with the layout, so it is not marked. The lines stay as git wrote them:
+
+- when an item also changed: only whole items may come or go;
+- near a comment, a text over several lines, a lone `return`, or the text of a page, where a line break may count;
+- in Python and Rust, when a last comma would turn `(a)` into a list of one;
+- when the joined line, with what it lost, would be longer than `maxWidth`.
+
 ## One piece more, or less
 
 A line that only gained or lost one piece is shown once, with that piece marked. In the first picture of this page, it is how `caffeine` stands out.
@@ -121,4 +145,4 @@ LiteDiff reads text, it does not compile your code. Two limits to know:
 
 ### Why no syntax tree?
 
-A diff holds pieces of files, without the project around them. A language server needs that project, and [tree-sitter](https://tree-sitter.github.io) would add about 6 MB to a 30 kB library. On the import lines of 698 files from real pull requests, both readings agreed on 4,309 lines and differed on 2.
+A diff holds pieces of files, without the project around them. A language server needs that project, and [tree-sitter](https://tree-sitter.github.io) would add about 6 MB to a 40 kB library. On the import lines of 698 files from real pull requests, both readings agreed on 4,309 lines and differed on 2.

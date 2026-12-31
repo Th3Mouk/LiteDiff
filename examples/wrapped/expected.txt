@@ -1,0 +1,14 @@
+@@ -2,7 +2,13 @@ export const TeaPage = () => (
+   2    2       <Page>
+   3    3           <Header title={tea.name} />
+   4    4
+   5    5           <PreviewDialog
+        6               fullScreen
+        7               open={isOpen}
+        8               onClose={close}
+        9               tea={tea.slug}
+       10 +             label={t("tea.preview", "Preview")}
+       11           >
+   6   12               <Leaves count={12} />
+   7   13           </PreviewDialog>
+   8   14       </Page>

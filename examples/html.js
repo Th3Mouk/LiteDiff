@@ -1,8 +1,8 @@
 /** One way to draw LiteDiff's rows, used for the pictures of the README. Not part of the package: copy it, or draw your own. */
 import { renamesIn } from '../src/litediff.js'
 
-const SIGN = { add: '+', del: '−', ctx: ' ', merged: '±', moved: '↕', renamed: '≈', replaced: '→', indented: '' }
-const LABEL = { add: 'added', del: 'removed', merged: 'changed inside the line', moved: 'moved, not changed', renamed: 'renamed, nothing else', replaced: 'uses another name, nothing else', indented: 'indentation, nothing else' }
+const SIGN = { add: '+', del: '−', ctx: ' ', merged: '±', moved: '↕', renamed: '≈', replaced: '→', indented: '', wrapped: '' }
+const LABEL = { add: 'added', del: 'removed', merged: 'changed inside the line', moved: 'moved, not changed', renamed: 'renamed, nothing else', replaced: 'uses another name, nothing else', indented: 'indentation, nothing else', wrapped: 'line breaks, nothing else' }
 const TAG = { add: 'ins', del: 'del', was: 'del', now: 'ins' }
 const TITLE = { renamed: 'Renamed', replaced: 'Replaced' }
 const NOTHING = 'reordered, nothing else changed'

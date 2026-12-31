@@ -6,7 +6,7 @@ import { renderText } from '../bin/terminal.js'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const TITLES = {
-  renames: 'A variable gets a better name', replaced: 'A component gives way to another one', indented: 'A condition goes around a block', outdented: 'A condition becomes an early return', imports: 'Imports gain and lose names',
+  renames: 'A variable gets a better name', replaced: 'A component gives way to another one', indented: 'A condition goes around a block', outdented: 'A condition becomes an early return', wrapped: 'A line is cut into several', joined: 'Several lines become one', imports: 'Imports gain and lose names',
   'moved-imports': 'Imports change places', php: 'PHP', python: 'Python', go: 'Go', rust: 'Rust', kept: 'What stays as it was',
 }
 

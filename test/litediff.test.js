@@ -106,7 +106,7 @@ test('a merged line reads as the old one without what was added, as the new one 
 
 test('every rule can be turned off', () => {
   const lines = ['-import { a } from "m";', '-const b = 1;', '+import { a, c } from "m";', '+const b = 1, d = 2;']
-  assert.deepEqual(run('a.ts', lines, { foldImports: false, mergeImports: false, mergeLines: false, renames: false, foldIndents: false }), parsePatch(patch(...lines)))
+  assert.deepEqual(run('a.ts', lines, { foldImports: false, mergeImports: false, mergeLines: false, renames: false, foldIndents: false, wraps: false }), parsePatch(patch(...lines)))
 })
 
 test('an unknown language still gets its lines merged, an empty patch gives nothing', () => {
@@ -246,4 +246,72 @@ test('a chevron never moves the code, with spaces nor with tabs', () => {
 test('a removed line stays before the added one, even when git wrote it after', () => {
   const lines = ['one(1);', 'two(2);', 'three(3);'], rows = run('a.ts', [...lines.map(l => `+${l}`), ' }', ...lines.map(l => `-    ${l}`)])
   assert.deepEqual(rows.find(r => r.kind === 'indent').rows.map(r => r.from.map(x => x.t).join()), ['del,add', 'del,add', 'del,add'])
+})
+
+const show = rows => inside(rows).filter(r => r.t !== 'hunk').map(r => (r.t === 'mix' ? r.kind : r.t) + ' ' + (r.parts ? code(r) : r.text))
+const cutLines = (path, one, many) => run(path, [`-${one}`, ...many.map(l => `+${l}`)])
+const joinLines = (path, many, one) => run(path, [...many.map(l => `-${l}`), `+${one}`])
+
+test('a line cut into several shows its new lines, only the added one marked', () => {
+  const rows = cutLines('a.tsx', '<Tea hot cup={size}>', ['<Tea', '    hot', '    cup={size}', '    label={{ text: "Tea" }}', '>'])
+  assert.deepEqual(show(rows), ['wrapped <Tea', 'wrapped     hot', 'wrapped     cup={size}', 'add     label={{ text: "Tea" }}', 'wrapped >'])
+  assert.deepEqual(rows.slice(1).map(r => [r.old, r.new]), [[1, 1], [undefined, 2], [undefined, 3], [undefined, 4], [undefined, 5]])
+})
+
+test('lines joined into one show that line, what it lost in its place', () => {
+  const join = (many, one) => show(joinLines('a.ts', many, one))
+  assert.deepEqual(join(['pour(', '    tea,', '    cup,', ');'], 'pour(tea, cup);'), ['wrapped pour(tea, cup);'])
+  assert.deepEqual(join(['pour(', '    tea,', '    milk,', '    cup,', ');'], 'pour(tea, cup);'), ['merged pour(tea, <del:milk, >cup);'])
+  assert.deepEqual(join(['pour(', '    milk,', '    tea,', ');'], 'pour(tea);'), ['merged pour(<del:milk, >tea);'])
+  assert.deepEqual(join(['pour(', '    tea,', '    cup,', '    milk,', ');'], 'pour(tea, cup);'), ['merged pour(tea, cup<del:, milk>);'])
+  assert.deepEqual(join(['const x = {', '    tea,', '    milk,', '};'], 'const x = { tea };'), ['merged const x = { tea<del:, milk> };'])
+  assert.deepEqual(show(joinLines('a.tsx', ['<Tea', '    hot', '    milk', '/>'], '<Tea hot />')), ['merged <Tea hot <del:milk >/>'])
+  assert.deepEqual(show(joinLines('a.tsx', ['<Tea', '    hot', '    milk', '>'], '<Tea hot>')), ['merged <Tea hot<del: milk>>'])
+})
+
+test('lines keep their two versions when a line break may count, or when an item changed', () => {
+  const same = (path, one, many) => {
+    assert.ok(!kinds(cutLines(path, one, many)).includes('wrapped'), one)
+    assert.ok(!kinds(joinLines(path, many, one)).some(k => k === 'wrapped' || k === 'merged'), one)
+  }
+  same('a.ts', 'pour(tea, 3);', ['pour(', '    tea,', '    5,', ');'].map(l => l.replace('tea', 'leaf')))
+  same('a.ts', 'pour("a  b", tea);', ['pour(', '    "a b",', '    tea,', ');'].map(l => l.replace('tea', 'leaf')))
+  same('a.ts', '() => { return tea; }', ['() => {', '    return', '    tea;', '}'])
+  same('a.ts', 'pour(tea, cup);', ['pour(', '    tea, // hot', '    cup,', ');'])
+  same('a.ts', 'pour(`a`, b);', ['pour(', '    `a', '    `, b', ');'])
+  same('a.tsx', '<b>{tea} {cup}</b>', ['<b>', '    {tea}', '    {cup}', '</b>'])
+  same('a.tsx', '<b>hot tea</b>', ['<b>', '    hot tea', '</b>'])
+  same('a.yaml', 'a: [tea, cup]', ['a: [', '    tea,', '    cup,', ']'])
+  same('a.py', 'x = (tea)', ['x = (', '    tea,', ')'])
+  same('a.py', 'x = cups[tea]', ['x = cups[', '    tea,', ']'])
+  same('a.py', 'pour(tea, cup)', ['    pour(', '        tea,', '        cup,', '    )'])
+  assert.deepEqual(show(joinLines('a.py', ['x = pour(', '    tea,', ')'], 'x = pour(tea)')), ['wrapped x = pour(tea)'])
+  assert.deepEqual(show(joinLines('a.py', ['x = (', '    tea,', '    cup,', ')'], 'x = (tea, cup)')), ['wrapped x = (tea, cup)'])
+})
+
+test('any cut or join gives back every line, and only marks what came or went', () => {
+  let seed = 5, seen = 0
+  const pick = n => (seed = (seed * 48271) % 2147483647) % n, words = ['tea', 'cup', '"a, b"', '{ x: 1 }', 'f(2)', '[]', '...y']
+  const bare = s => s.replace(/\s/g, '').replace(/,(?=[)\]}])/g, '')
+  for (let i = 0; i < 4000; i++) {
+    const items = Array.from({ length: 1 + pick(5) }, () => words[pick(words.length)]), [open, close] = [['pour(', ');'], ['x = { ', ' };'], ['[', '],']][pick(3)]
+    const one = open + items.join(', ') + close, more = items.flatMap(x => pick(4) ? [x] : pick(2) ? ['new1', x] : [x, 'new2'])
+    const many = [open.trim(), ...more.map((x, k) => `    ${x}${k < more.length - 1 || pick(2) ? ',' : ''}`), close.trim()]
+    const noise = s => Array.from({ length: pick(3) }, (_, k) => `${s}other${k}();`), join = pick(2)
+    const from = join ? many : [one], to = join ? [one] : many
+    const source = parsePatch(patch(...noise('-'), ...from.map(l => `-${l}`), ...noise('-'), ...noise('+'), ...to.map(l => `+${l}`), ...noise('+')))
+    const rows = condense(source, { path: 'a.ts' }), back = sourceRows(rows)
+    assert.equal(back.length, source.length)
+    assert.deepEqual(new Set(back), new Set(source))
+    for (const r of rows) if (r.new) assert.equal(textOf(r), source.find(x => x.t !== 'del' && x.new === r.new).text)
+    for (const side of ['old', 'new']) {
+      const numbers = rows.map(r => r[side]).filter(Boolean)
+      assert.deepEqual(numbers, [...numbers].sort((a, b) => a - b), 'the lines stay in order')
+    }
+    const mine = rows.filter(r => r.parts && !/other/.test(textOf(r)))
+    if (!mine.length) continue
+    seen++
+    assert.equal(bare(mine.map(r => textOf(r, 'old')).join('')), bare(from.join('')))
+  }
+  assert.ok(seen > 3500, String(seen))
 })

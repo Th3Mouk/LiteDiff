@@ -1,7 +1,7 @@
 /** The rows as text, for the command line. */
 import { renamesIn } from '../src/litediff.js'
 
-const SIGN = { add: '+', del: '−', ctx: ' ', merged: '±', moved: '↕', renamed: '≈', replaced: '→', indented: ' ' }
+const SIGN = { add: '+', del: '−', ctx: ' ', merged: '±', moved: '↕', renamed: '≈', replaced: '→', indented: ' ', wrapped: ' ' }
 const TITLE = { renamed: 'Renamed', replaced: 'Replaced' }
 const NOTHING = 'reordered, nothing else changed'
 /** A rename is told once: its old name shows on the first line, then the new one is enough. A replacement always shows both. */

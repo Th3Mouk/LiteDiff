@@ -1,0 +1,18 @@
+diff --git a/wrapped.tsx b/wrapped.tsx
+--- a/wrapped.tsx
++++ b/wrapped.tsx
+@@ -2,7 +2,13 @@ export const TeaPage = () => (
+     <Page>
+         <Header title={tea.name} />
+ 
+-        <PreviewDialog fullScreen open={isOpen} onClose={close} tea={tea.slug}>
++        <PreviewDialog
++            fullScreen
++            open={isOpen}
++            onClose={close}
++            tea={tea.slug}
++            label={t("tea.preview", "Preview")}
++        >
+             <Leaves count={12} />
+         </PreviewDialog>
+     </Page>
