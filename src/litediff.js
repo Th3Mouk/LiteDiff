@@ -315,9 +315,9 @@ function shiftedPairs(rows, lo, hi, skip) {
 }
 const MIN_SHIFTED = 3
 
-/** Both lines of each pair side by side, the others around them in the order of their own side. */
+/** Both lines of each pair side by side, the removed one first even when git wrote it after; the others around them in the order of their own side. */
 function sideBySide(rows, lo, hi, pairs) {
-  const place = new Map(pairs.flatMap(([d, a], k) => [[d, k + .5], [a, k + .5]]))
+  const place = new Map(pairs.flatMap(([d, a], k) => [[d, k + .4], [a, k + .5]]))
   for (const side of [0, 1]) {
     let k = 0
     for (let i = lo; i < hi; i++) {

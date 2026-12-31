@@ -242,3 +242,8 @@ test('a chevron never moves the code, with spaces nor with tabs', () => {
     }
   }
 })
+
+test('a removed line stays before the added one, even when git wrote it after', () => {
+  const lines = ['one(1);', 'two(2);', 'three(3);'], rows = run('a.ts', [...lines.map(l => `+${l}`), ' }', ...lines.map(l => `-    ${l}`)])
+  assert.deepEqual(rows.find(r => r.kind === 'indent').rows.map(r => r.from.map(x => x.t).join()), ['del,add', 'del,add', 'del,add'])
+})
